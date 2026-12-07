@@ -125,7 +125,7 @@
       z-index: 10;
     }
 
-    /* 目前所在位置脈衝藍/綠點 */
+    /* 目前所在位置脈衝綠點 */
     .current-pos-marker {
       background: transparent;
       border: none;
@@ -346,14 +346,14 @@
     // ==========================================
     // 【三、後端 API 串接規格（嚴格鎖定）】
     // ==========================================
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz0eUXMVR3F5aYr-mze5yegDZ_S8jsEuIAOKlKyvqd5RMDgv60HuQ_kzLoj1ztXmaCU/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzas3qfKY6nixh39bhPxYZlS7p29zTq1IjmRbspkxeyapgO4XnOU_vnPlD_iba0BJ1p/exec";
 
     // 全域狀態變數
     let map = null;
     let currentPosMarker = null;
     let userName = "";
     let roomCode = "";
-    let currentLat = 25.033964; // 預設座標（台北 101，待 GPS 更新）
+    let currentLat = 25.033964; // 預設座標，待 GPS 或點擊更新
     let currentLng = 121.564468;
     let selfieBase64 = "";
     let syncIntervalId = null;
@@ -536,7 +536,6 @@
         await navigator.clipboard.writeText(shareUrl.toString());
         showToast("🔗 邀請連結已複製！快傳給好友一起打卡");
       } catch (err) {
-        // Fallback 複製方式
         const tempInput = document.createElement("input");
         tempInput.value = shareUrl.toString();
         document.body.appendChild(tempInput);
@@ -664,7 +663,6 @@
     // 將距離 50 公尺內的打卡點自動合併為同一組
     function clusterPins(pins) {
       const clusters = [];
-      // 由新到舊排序，讓最新自拍作為封面
       const sortedPins = [...pins].reverse();
 
       sortedPins.forEach((pin) => {
@@ -700,7 +698,6 @@
         const res = await fetch(`${GAS_API_URL}?room=${encodeURIComponent(roomCode)}`);
         const data = await res.json();
         if (data && data.success && Array.isArray(data.pins)) {
-          // 比對資料是否有變動，若無變動則不重繪以免中斷使用者正在觀看的 Popup
           const signature = JSON.stringify(data.pins.map((p) => p.id));
           if (signature === lastPinsSignature) return;
           lastPinsSignature = signature;
@@ -743,7 +740,6 @@
 
         const marker = L.marker([cluster.lat, cluster.lng], { icon: customIcon });
 
-        // 綁定 Popup，並在開啟時動態建立 DOM 節點與啟動輪播
         marker.bindPopup("", {
           maxWidth: 280,
           minWidth: 260,
@@ -785,7 +781,6 @@
         img.className = "w-full h-full object-cover";
         imgWrapper.appendChild(img);
 
-        // 多張照片頁碼指示標籤
         if (items.length > 1) {
           const counterTag = document.createElement("div");
           counterTag.className = "absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-forest/75 text-cream text-[11px] font-bold";
@@ -820,7 +815,6 @@
         infoBox.appendChild(headerRow);
         infoBox.appendChild(captionP);
 
-        // 若超過 1 張照片，顯示「◀ 上一張 / 下一張 ▶」手動切換按鈕
         if (items.length > 1) {
           const navRow = document.createElement("div");
           navRow.className = "flex items-center justify-between gap-2 mt-3 pt-2 border-t border-sageLight";
@@ -875,7 +869,6 @@
         }
       }
 
-      // 初始化第一張內容並啟動 2.5 秒自動輪播
       popup.setContent(buildSlideElement(currentIndex));
       resetAutoPlay();
     }
