@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小狗接零食 Puppy Snack Catcher</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(180deg, #fff8eb 0%, #f5ebd6 100%);
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
+      color: #5c4033;
+    }
+
+    .game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 680px;
+      background: #fffdf9;
+      border-radius: 24px;
+      box-shadow: 0 16px 40px rgba(92, 64, 51, 0.16);
+      border: 4px solid #e6d2b5;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 460px) {
+      body {
+        padding: 0;
+      }
+
+      .game-wrapper {
+        max-width: 100%;
+        height: 100vh;
+        border-radius: 0;
+        border: none;
+      }
+    }
+
+    /* 頂部資訊列 */
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #fdf3e1;
+      border-bottom: 2px dashed #e6d2b5;
+      z-index: 5;
+    }
+
+    .hud-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      color: #9c7a65;
+      font-weight: bold;
+    }
+
+    .hud-value {
+      font-size: 20px;
+      font-weight: 800;
+      color: #5c4033;
+    }
+
+    .hearts {
+      font-size: 20px;
+      letter-spacing: 2px;
+    }
+
+    .sound-btn {
+      background: #fff;
+      border: 2px solid #e6d2b5;
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 16px;
+      cursor: pointer;
+      color: #5c4033;
+      transition: transform 0.1s;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* 遊戲畫布 */
+    canvas {
+      display: block;
+      width: 100%;
+      flex: 1;
+      min-height: 400px;
+      touch-action: none;
+    }
+
+    /* 開始與結束遮罩畫面 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 250, 240, 0.92);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .title-badge {
+      background: #ffedd5;
+      color: #c2410c;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      color: #5c4033;
+    }
+
+    .desc {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #7c5c4a;
+      margin-bottom: 18px;
+      max-width: 300px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 22px;
+      background: #fff;
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 2px solid #f0dfc8;
+      font-size: 13px;
+    }
+
+    .legend-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .start-btn {
+      background: #f59e0b;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 36px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #d97706;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .start-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #d97706;
+    }
+
+    .final-score {
+      font-size: 42px;
+      font-weight: 900;
+      color: #d97706;
+      margin: 6px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <!-- 頂部狀態列 -->
+    <div class="hud">
+      <div class="hud-box">
+        <span class="hud-label">分數 SCORE</span>
+        <span class="hud-value" id="scoreDisplay">0</span>
+      </div>
+      <div class="hud-box" style="align-items: center;">
+        <span class="hud-label">愛心 LIVES</span>
+        <span class="hearts" id="heartsDisplay">❤️❤️❤️</span>
+      </div>
+      <div class="hud-box" style="align-items: flex-end;">
+        <span class="hud-label">最高分 BEST</span>
+        <span class="hud-value" id="bestDisplay">0</span>
+      </div>
+      <button class="sound-btn" id="soundToggle" title="開關音效">🔊</button>
+    </div>
+
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 開始畫面 -->
+    <div class="overlay" id="startOverlay">
+      <div class="title-badge">野餐草地小遊戲</div>
+      <h1>🐶 小狗接零食</h1>
+      <p class="desc">
+        控制可愛小狗左右移動，接住美味點心！<br />
+        小心別讓牠吃到不能吃的食物喔～
+      </p>
+      <div class="legend">
+        <div class="legend-col">
+          <strong style="color:#15803d;">✅ 美味點心 (+分)</strong>
+          <span>🦴 骨頭餅乾 +10</span>
+          <span>🥐 酥脆可頌 +15</span>
+          <span>🍰 草莓蛋糕 +25</span>
+        </div>
+        <div style="width:1px; background:#f0dfc8;"></div>
+        <div class="legend-col">
+          <strong style="color:#b91c1c;">⚠️ 危險食物 (-愛心)</strong>
+          <span>🌶️ 紅辣椒</span>
+          <span>🍫 巧克力</span>
+          <span>🧅 生洋蔥</span>
+        </div>
+      </div>
+      <button class="start-btn" id="startBtn">開始遊戲</button>
+      <p style="font-size:12px; color:#9c7a65; margin-top:14px;">
+        電腦：← → 方向鍵 / A D 鍵<br />
+        手機 / 滑鼠：直接在畫面上左右滑動
+      </p>
+    </div>
+
+    <!-- 遊戲結束畫面 -->
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="title-badge">愛心用完啦</div>
+      <h1>遊戲結束 🐾</h1>
+      <div class="hud-label">本次得分</div>
+      <div class="final-score" id="finalScore">0</div>
+      <p class="desc" id="bestMessage">再挑戰一次看看能不能破紀錄！</p>
+      <button class="start-btn" id="restartBtn">再玩一次</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ==========================================
+     * 1. 遊戲參數設定區
+     * ==========================================
+     */
+    const GAME_CONFIG = {
+      initialLives: 3,
+      playerSpeed: 7,
+      baseFallSpeed: 2.6,
+      speedIncreasePer100: 0.45,
+      spawnIntervalMs: 850,
+      badItemChance: 0.28
+    };
+
+    const ITEM_TYPES = [
+      { id: "bone", emoji: "🦴", name: "骨頭餅乾", points: 10, isGood: true, radius: 22 },
+      { id: "croissant", emoji: "🥐", name: "可頌", points: 15, isGood: true, radius: 23 },
+      { id: "cake", emoji: "🍰", name: "草莓蛋糕", points: 25, isGood: true, radius: 24 },
+      { id: "chili", emoji: "🌶️", name: "辣椒", points: 0, isGood: false, radius: 22 },
+      { id: "chocolate", emoji: "🍫", name: "巧克力", points: 0, isGood: false, radius: 22 },
+      { id: "onion", emoji: "🧅", name: "洋蔥", points: 0, isGood: false, radius: 22 }
+    ];
+
+    /**
+     * ==========================================
+     * 2. 畫面元素與初始化變數
+     * ==========================================
+     */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreDisplay = document.getElementById("scoreDisplay");
+    const heartsDisplay = document.getElementById("heartsDisplay");
+    const bestDisplay = document.getElementById("bestDisplay");
+    const soundToggle = document.getElementById("soundToggle");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const finalScoreEl = document.getElementById("finalScore");
+    const bestMessageEl = document.getElementById("bestMessage");
+
+    let score = 0;
+    let lives = GAME_CONFIG.initialLives;
+    let bestScore = Number(localStorage.getItem("puppy_snack_best") || 0);
+    let isPlaying = false;
+    let soundEnabled = true;
+
+    let items = [];
+    let floatingTexts = [];
+    let lastSpawnTime = 0;
+    let animationFrameId = null;
+
+    const keys = { left: false, right: false };
+
+    const dog = {
+      x: 200,
+      y: 0,
+      width: 72,
+      height: 64,
+      mood: "normal",
+      moodTimer: 0,
+      tailAngle: 0
+    };
+
+    bestDisplay.textContent = bestScore;
+
+    /**
+     * ==========================================
+     * 3. 簡易音效合成器
+     * ==========================================
+     */
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playTone(freq, type, duration, endFreq = null) {
+      if (!soundEnabled || !AudioCtx) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+        }
+
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (err) {
+        // 忽略部分環境對音效權限的限制
+      }
+    }
+
+    function playGoodSound() {
+      playTone(520, "sine", 0.14, 780);
+    }
+
+    function playBadSound() {
+      playTone(220, "sawtooth", 0.25, 110);
+    }
+
+    soundToggle.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundToggle.textContent = soundEnabled ? "🔊" : "🔇";
+    });
+
+    /**
+     * ==========================================
+     * 4. 畫布尺寸與操作控制
+     * ==========================================
+     */
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(280, rect.width || 400);
+      canvas.height = Math.max(360, rect.height || 580);
+      dog.y = canvas.height - 54;
+      if (dog.x > canvas.width - dog.width / 2) {
+        dog.x = canvas.width / 2;
+      }
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = true;
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = false;
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = false;
+    });
+
+    function moveDogToClientX(clientX) {
+      if (!isPlaying) return;
+      const rect = canvas.getBoundingClientRect();
+      const targetX = clientX - rect.left;
+      const halfW = dog.width / 2;
+      dog.x = Math.max(halfW, Math.min(canvas.width - halfW, targetX));
+    }
+
+    canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      if (e.touches.length > 0) {
+        moveDogToClientX(e.touches[0].clientX);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) {
+        moveDogToClientX(e.touches[0].clientX);
+      }
+    }, { passive: true });
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (e.buttons === 1) {
+        moveDogToClientX(e.clientX);
+      }
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      moveDogToClientX(e.clientX);
+    });
+
+    /**
+     * ==========================================
+     * 5. 遊戲流程控制
+     * ==========================================
+     */
+    function startGame() {
+      resizeCanvas();
+      score = 0;
+      lives = GAME_CONFIG.initialLives;
+      items = [];
+      floatingTexts = [];
+      dog.x = canvas.width / 2;
+      dog.mood = "normal";
+      isPlaying = true;
+      lastSpawnTime = performance.now();
+
+      updateHUD();
+      startOverlay.classList.add("hidden");
+      gameOverOverlay.classList.add("hidden");
+
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function updateHUD() {
+      scoreDisplay.textContent = score;
+      heartsDisplay.textContent = "❤️".repeat(Math.max(0, lives)) + "🤍".repeat(Math.max(0, GAME_CONFIG.initialLives - lives));
+      bestDisplay.textContent = bestScore;
+    }
+
+    function spawnItem() {
+      const wantBad = Math.random() < GAME_CONFIG.badItemChance;
+      const pool = ITEM_TYPES.filter(item => item.isGood !== wantBad);
+      const template = pool[Math.floor(Math.random() * pool.length)];
+
+      const margin = 32;
+      const x = margin + Math.random() * (canvas.width - margin * 2);
+      const speedBonus = Math.floor(score / 100) * GAME_CONFIG.speedIncreasePer100;
+
+      items.push({
+        ...template,
+        x,
+        y: -30,
+        speed: GAME_CONFIG.baseFallSpeed + speedBonus + Math.random() * 0.8,
+        wobbleOffset: Math.random() * Math.PI * 2
+      });
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, alpha: 1 });
+    }
+
+    function endGame() {
+      isPlaying = false;
+      finalScoreEl.textContent = score;
+
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("puppy_snack_best", bestScore);
+        bestMessageEl.textContent = "🎉 太厲害了！創下新的最高分紀錄！";
+      } else {
+        bestMessageEl.textContent = `目前最高紀錄是 ${bestScore} 分，再試一次吧！`;
+      }
+      updateHUD();
+      gameOverOverlay.classList.remove("hidden");
+    }
+
+    /**
+     * ==========================================
+     * 6. 畫面繪製
+     * ==========================================
+     */
+    function drawBackground() {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      skyGrad.addColorStop(0, "#fffdf7");
+      skyGrad.addColorStop(0.82, "#fef3c7");
+      skyGrad.addColorStop(1, "#fde68a");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      drawCloud(70, 65, 24);
+      drawCloud(canvas.width - 90, 110, 20);
+
+      const grassTop = canvas.height - 34;
+      ctx.fillStyle = "#86efac";
+      ctx.fillRect(0, grassTop, canvas.width, 34);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(0, grassTop, canvas.width, 6);
+    }
+
+    function drawCloud(x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.arc(x + r * 0.9, y - r * 0.2, r * 0.8, 0, Math.PI * 2);
+      ctx.arc(x + r * 1.7, y, r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawDog() {
+      const x = dog.x;
+      const y = dog.y;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      dog.tailAngle += 0.22;
+      const tailWag = Math.sin(dog.tailAngle) * 0.35;
+      ctx.save();
+      ctx.translate(22, 8);
+      ctx.rotate(tailWag);
+      ctx.strokeStyle = "#f3e8d2";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(12, -12, 8, -22);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#d9a066";
+      ctx.beginPath();
+      ctx.ellipse(-26, -6, 9, 17, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(26, -6, 9, 17, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#e6d5b8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-27, -26, 54, 48, 24);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(251, 113, 133, 0.35)";
+      ctx.beginPath();
+      ctx.arc(-15, 2, 5, 0, Math.PI * 2);
+      ctx.arc(15, 2, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#4a3525";
+      ctx.fillStyle = "#4a3525";
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = "round";
+
+      if (dog.mood === "happy") {
+        ctx.beginPath();
+        ctx.arc(-11, -5, 4.5, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(11, -5, 4.5, Math.PI, 0);
+        ctx.stroke();
+      } else if (dog.mood === "sad") {
+        ctx.beginPath();
+        ctx.moveTo(-15, -8); ctx.lineTo(-8, -5); ctx.lineTo(-15, -2);
+        ctx.moveTo(15, -8); ctx.lineTo(8, -5); ctx.lineTo(15, -2);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-11, -5, 3.5, 0, Math.PI * 2);
+        ctx.arc(11, -5, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 4.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(-3.5, 6, 3.5, 0, Math.PI);
+      ctx.arc(3.5, 6, 3.5, 0, Math.PI);
+      ctx.stroke();
+
+      if (dog.mood === "happy") {
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(0, 9, 3.5, 0, Math.PI);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * ==========================================
+     * 7. 主遊戲迴圈
+     * ==========================================
+     */
+    function gameLoop(timestamp) {
+      if (!isPlaying) return;
+
+      const dynamicInterval = Math.max(420, GAME_CONFIG.spawnIntervalMs - Math.floor(score / 100) * 45);
+      if (timestamp - lastSpawnTime > dynamicInterval) {
+        spawnItem();
+        lastSpawnTime = timestamp;
+      }
+
+      const halfW = dog.width / 2;
+      if (keys.left) dog.x = Math.max(halfW, dog.x - GAME_CONFIG.playerSpeed);
+      if (keys.right) dog.x = Math.min(canvas.width - halfW, dog.x + GAME_CONFIG.playerSpeed);
+
+      if (dog.moodTimer > 0) {
+        dog.moodTimer--;
+        if (dog.moodTimer === 0) dog.mood = "normal";
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+
+      ctx.font = "34px serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        item.y += item.speed;
+        const swayX = item.x + Math.sin(item.y * 0.03 + item.wobbleOffset) * 6;
+
+        ctx.fillText(item.emoji, swayX, item.y);
+
+        const dx = Math.abs(swayX - dog.x);
+        const dy = Math.abs(item.y - (dog.y - 6));
+        if (dx < 38 && dy < 32) {
+          if (item.isGood) {
+            score += item.points;
+            dog.mood = "happy";
+            dog.moodTimer = 25;
+            playGoodSound();
+            addFloatingText(swayX, item.y - 16, `+${item.points}`, "#15803d");
+          } else {
+            lives -= 1;
+            dog.mood = "sad";
+            dog.moodTimer = 35;
+            playBadSound();
+            addFloatingText(swayX, item.y - 16, "好辣！-1❤️", "#dc2626");
+          }
+          updateHUD();
+          items.splice(i, 1);
+
+          if (lives <= 0) {
+            endGame();
+            return;
+          }
+          continue;
+        }
+
+        if (item.y > canvas.height + 30) {
+          items.splice(i, 1);
+        }
+      }
+
+      drawDog();
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.2;
+        ft.alpha -= 0.025;
+        if (ft.alpha <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    document.getElementById("restartBtn").addEventListener("click", startGame);
+
+    drawBackground();
+    drawDog();
+  </script>
+</body>
+  </html>
+  
