@@ -1,0 +1,2362 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>洞窟礦語 3.0：多人探險與匠心鍛造</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PeerJS: 免資料庫 P2P 跨裝置多人連線 -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <!-- Google Fonts: Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0d0a08;
+            color: #f5efe6;
+        }
+
+        /* 毛玻璃與暖金質感面板 */
+        .glass-panel {
+            background: rgba(24, 19, 15, 0.84);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(251, 191, 36, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.58);
+        }
+        .glass-btn {
+            background: rgba(40, 32, 25, 0.88);
+            border: 1px solid rgba(251, 191, 36, 0.26);
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .glass-btn:hover:not(:disabled) {
+            background: rgba(68, 52, 36, 0.95);
+            border-color: rgba(251, 191, 36, 0.72);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
+        }
+        .glass-btn:active:not(:disabled) {
+            transform: translateY(1px) scale(0.97);
+        }
+        .glass-btn.active-tab {
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.95), rgba(154, 52, 18, 0.95));
+            border-color: #fde68a;
+            color: #fffbeb;
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.35); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(245, 158, 11, 0.65); }
+
+        /* 震動與提示動畫 */
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-4px, 3px); }
+            50% { transform: translate(4px, -2px); }
+            75% { transform: translate(-2px, -3px); }
+        }
+        .shake { animation: screenShake 0.16s ease-out; }
+
+        @keyframes floatUp {
+            0% { opacity: 0; transform: translate(-50%, 14px) scale(0.92); }
+            12% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, -8px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -26px) scale(0.95); }
+        }
+        .toast-anim { animation: floatUp 2.6s ease-out forwards; }
+
+        /* 各區氛圍背景 */
+        .water-bg { background: radial-gradient(circle at 50% 42%, #155e75 0%, #0b2938 48%, #071218 100%); }
+        .forge-bg { background: radial-gradient(circle at 50% 30%, #5c1e06 0%, #1f120b 55%, #0c0907 100%); }
+        .gem-bg { background: radial-gradient(circle at 50% 28%, #2e1065 0%, #161024 55%, #0b0912 100%); }
+
+        /* 稀有度邊框 */
+        .rarity-common { border-color: rgba(168, 162, 158, 0.55); }
+        .rarity-rare { border-color: rgba(56, 189, 248, 0.7); box-shadow: 0 0 12px rgba(56, 189, 248, 0.18); }
+        .rarity-epic { border-color: rgba(192, 132, 252, 0.78); box-shadow: 0 0 14px rgba(192, 132, 252, 0.25); }
+        .rarity-legendary { border-color: rgba(251, 191, 36, 0.92); box-shadow: 0 0 18px rgba(251, 191, 36, 0.35); }
+
+        #mine-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+        #wash-canvas { touch-action: none; cursor: grab; }
+        #wash-canvas:active { cursor: grabbing; }
+        #anvil-canvas { touch-action: none; cursor: pointer; }
+        #furnace-canvas { pointer-events: none; }
+
+        /* 槽位高亮 */
+        .slot-active {
+            border-color: #fde047 !important;
+            box-shadow: 0 0 16px rgba(253, 224, 71, 0.55);
+            background: rgba(120, 53, 15, 0.45) !important;
+        }
+        /* 多人聊天與安全帽色塊 */
+        .chat-scroll::-webkit-scrollbar { width: 4px; }
+        .helmet-swatch.selected {
+            box-shadow: 0 0 0 3px #fde047, 0 0 14px rgba(253, 224, 71, 0.65);
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden">
+
+    <!-- ==================== 開場：礦工名牌與多人房間入口彈窗 ==================== -->
+    <div id="mp-entry-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-md w-full border-2 border-amber-400/50 space-y-4">
+            <div class="text-center space-y-1">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-orange-700 flex items-center justify-center text-2xl shadow-lg">⛏️</div>
+                <h2 class="text-xl font-black text-amber-100">洞窟礦語 3.0</h2>
+                <p class="text-xs text-amber-300/80">多人即時探險・第一視角挖礦・匠心鍛造</p>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-amber-200 font-bold mb-1">礦工暱稱</label>
+                    <input id="mp-name-input" type="text" maxlength="12" placeholder="輸入你的礦工名稱"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-stone-900/90 border border-amber-500/35 text-white focus:outline-none focus:border-amber-300">
+                </div>
+
+                <div>
+                    <label class="block text-amber-200 font-bold mb-1.5">選擇安全帽顏色</label>
+                    <div id="helmet-color-picker" class="flex items-center gap-2.5">
+                        <button type="button" data-color="#f59e0b" class="helmet-swatch selected w-8 h-8 rounded-full bg-amber-500 transition-transform" onclick="pickHelmetColor('#f59e0b', this)"></button>
+                        <button type="button" data-color="#ef4444" class="helmet-swatch w-8 h-8 rounded-full bg-red-500 transition-transform" onclick="pickHelmetColor('#ef4444', this)"></button>
+                        <button type="button" data-color="#38bdf8" class="helmet-swatch w-8 h-8 rounded-full bg-sky-400 transition-transform" onclick="pickHelmetColor('#38bdf8', this)"></button>
+                        <button type="button" data-color="#10b981" class="helmet-swatch w-8 h-8 rounded-full bg-emerald-500 transition-transform" onclick="pickHelmetColor('#10b981', this)"></button>
+                        <button type="button" data-color="#c084fc" class="helmet-swatch w-8 h-8 rounded-full bg-purple-400 transition-transform" onclick="pickHelmetColor('#c084fc', this)"></button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-amber-200 font-bold mb-1">多人洞窟房號（預設大廳 CAVE-01）</label>
+                    <input id="mp-room-input" type="text" maxlength="12" value="CAVE-01" placeholder="輸入房號如 CAVE-01"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-stone-900/90 border border-amber-500/35 text-amber-200 font-mono font-bold uppercase focus:outline-none focus:border-amber-300">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2 pt-1">
+                <button id="btn-join-mp" onclick="enterCave(true)" class="w-full py-3 rounded-2xl font-black text-sm bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg hover:brightness-110 transition-all">
+                    🌐 建立／加入多人洞窟
+                </button>
+                <button onclick="enterCave(false)" class="w-full py-2.5 rounded-2xl font-bold text-xs bg-stone-800 hover:bg-stone-700 text-stone-200 border border-white/10 transition-all">
+                    🏕️ 單人離線遊玩
+                </button>
+            </div>
+            <p class="text-[10px] text-center text-stone-400 leading-relaxed">
+                操作提示：電腦 <kbd class="px-1 bg-stone-800 rounded">WASD</kbd> 移動、<kbd class="px-1 bg-stone-800 rounded">Space</kbd> 跳躍、<kbd class="px-1 bg-stone-800 rounded">Shift</kbd> 衝刺、點擊畫面鎖定視角並左鍵挖礦。
+            </p>
+        </div>
+    </div>
+
+    <!-- ==================== 頂部導覽列 ==================== -->
+    <header class="fixed top-0 left-0 right-0 z-40 px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 glass-panel border-t-0 border-x-0 rounded-none">
+        <!-- 標題 -->
+        <div class="flex items-center gap-2 shrink-0">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-700 flex items-center justify-center shadow-lg text-base">⛏️</div>
+            <div class="hidden sm:block">
+                <h1 class="text-sm font-black tracking-wide text-amber-100 leading-none">洞窟礦語 3.0</h1>
+                <p class="text-[10px] text-amber-300/75 leading-tight">多人探險・匠心鍛造</p>
+            </div>
+        </div>
+
+        <!-- 四大模式切換 (支援鍵盤 1/2/3/4) -->
+        <nav class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
+            <button id="tab-mine" onclick="switchZone('mine')" class="glass-btn active-tab rounded-2xl px-2.5 sm:px-3 py-1.5 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
+                <span>⛏️</span><span class="hidden sm:inline">挖礦</span><kbd class="hidden md:inline text-[10px] opacity-65">1</kbd>
+            </button>
+            <button id="tab-wash" onclick="switchZone('wash')" class="glass-btn rounded-2xl px-2.5 sm:px-3 py-1.5 text-xs font-bold flex items-center gap-1 whitespace-nowrap relative">
+                <span>💧</span><span class="hidden sm:inline">清洗</span><kbd class="hidden md:inline text-[10px] opacity-65">2</kbd>
+                <span id="badge-dirty" class="hidden absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-cyan-500 text-stone-950 text-[9px] font-black">0</span>
+            </button>
+            <button id="tab-forge" onclick="switchZone('forge')" class="glass-btn rounded-2xl px-2.5 sm:px-3 py-1.5 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
+                <span>🔥</span><span class="hidden sm:inline">鍛造</span><kbd class="hidden md:inline text-[10px] opacity-65">3</kbd>
+            </button>
+            <button id="tab-gem" onclick="switchZone('gem')" class="glass-btn rounded-2xl px-2.5 sm:px-3 py-1.5 text-xs font-bold flex items-center gap-1 whitespace-nowrap relative">
+                <span>💎</span><span class="hidden sm:inline">寶石台</span><kbd class="hidden md:inline text-[10px] opacity-65">4</kbd>
+                <span id="badge-gem" class="hidden absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-purple-400 text-stone-950 text-[9px] font-black">0</span>
+            </button>
+        </nav>
+
+        <!-- 右側狀態與工具按鈕 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <div class="glass-panel rounded-2xl px-2.5 py-1 flex items-center gap-1 text-xs font-black text-amber-300">
+                <span>🪙</span><span id="coin-display" class="tabular-nums">120</span>
+            </div>
+            <button onclick="openModal('shop-modal')" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-100" title="升級商店">🛠️</button>
+            <button onclick="openModal('bag-modal')" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-100" title="背包與收藏">🎒</button>
+            <button id="mute-btn" onclick="toggleMute()" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-100" title="音效開關">🔊</button>
+        </div>
+    </header>
+
+    <!-- 浮動提示容器 -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+    <!-- ==================== 主遊戲視窗容器 ==================== -->
+    <main class="relative w-full h-full">
+        <!-- 1. 第一視角 3D 洞窟挖礦區 -->
+        <section id="view-mine" class="absolute inset-0 w-full h-full overflow-hidden">
+            <canvas id="mine-canvas"></canvas>
+            <!-- 畫面中央準星 -->
+            <div class="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+                <div class="w-4 h-4 rounded-full border-2 border-amber-300/75 flex items-center justify-center">
+                    <div class="w-1 h-1 rounded-full bg-amber-200"></div>
+                </div>
+            </div>
+            <!-- 左上狀態：多人連線資訊 + 礦壁進度 -->
+            <div class="absolute top-16 left-3 sm:left-4 space-y-2 z-20">
+                <div class="glass-panel rounded-2xl px-3.5 py-2.5 text-xs space-y-1.5 max-w-[240px]">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="mp-status-badge" class="inline-flex items-center gap-1 text-[11px] font-bold text-stone-300">
+                            <span class="w-2 h-2 rounded-full bg-stone-400"></span>單人模式
+                        </span>
+                        <span id="mp-player-count" class="text-[11px] text-amber-300 font-bold">1 人在線</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="text-[11px] text-stone-300">房號：<strong id="mp-room-display" class="text-amber-200 font-mono">OFFLINE</strong></span>
+                        <div class="flex items-center gap-1">
+                            <button id="btn-copy-room" onclick="copyRoomCode()" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-[10px] font-bold text-amber-200">複製房號</button>
+                            <button id="btn-copy-link" onclick="copyInviteLink()" class="hidden px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-[10px] font-bold text-emerald-200">複製連結</button>
+                        </div>
+                    </div>
+                    <div class="pt-1 border-t border-white/10 space-y-1 text-[11px] text-stone-300">
+                        <div class="flex items-center justify-between">
+                            <span>礦壁剩餘</span>
+                            <span id="blocks-left" class="font-bold text-amber-300 tabular-nums">0 / 0</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-stone-800 overflow-hidden">
+                            <div id="blocks-bar" class="h-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-200" style="width: 100%"></div>
+                        </div>
+                        <div class="flex items-center justify-between pt-0.5 text-[10px]">
+                            <span>未洗：<strong id="mine-dirty-sum" class="text-cyan-300">0</strong></span>
+                            <span>淨石：<strong id="mine-clean-sum" class="text-purple-300">0</strong></span>
+                            <span>金屬：<strong id="mine-metal-sum" class="text-amber-300">0</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 清洗池 (互動刷洗原石) ==================== -->
+        <section id="view-wash" class="absolute inset-0 pt-[52px] w-full h-full water-bg hidden flex-col p-3 sm:p-5 overflow-hidden">
+            <div class="flex-1 w-full max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-3 min-h-0 overflow-y-auto md:overflow-hidden">
+                <!-- 左欄：待洗原石清單 -->
+                <div class="md:col-span-4 glass-panel rounded-3xl p-4 flex flex-col gap-3 min-h-[140px] overflow-hidden">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-black text-cyan-200">🪨 待洗原石清單</h2>
+                        <span id="dirty-count" class="text-xs px-2 py-0.5 rounded-full bg-cyan-900/70 text-cyan-200 font-bold">0</span>
+                    </div>
+                    <div id="dirty-list" class="flex md:flex-col gap-2 overflow-x-auto md:overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- 右欄：水池刷洗畫布 -->
+                <div class="md:col-span-8 glass-panel rounded-3xl p-4 flex flex-col items-center justify-between gap-3 relative overflow-hidden">
+                    <div class="w-full flex items-center justify-between gap-2 z-10">
+                        <div>
+                            <h2 id="wash-target-name" class="text-base font-black text-cyan-100">請選擇一顆原石開始清洗</h2>
+                            <p class="text-xs text-cyan-200/80">按住滑鼠或手指在原石上來回刷洗泥垢</p>
+                        </div>
+                        <span id="wash-percent" class="text-2xl font-black text-cyan-300 tabular-nums">0%</span>
+                    </div>
+
+                    <div class="relative w-[260px] h-[260px] sm:w-[300px] sm:h-[300px] flex items-center justify-center my-2">
+                        <div id="wash-glow" class="absolute inset-4 rounded-full blur-2xl opacity-25 transition-all duration-300"></div>
+                        <div id="wash-mineral-svg" class="w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center transition-opacity"></div>
+                        <canvas id="wash-canvas" width="300" height="300" class="absolute inset-0 w-full h-full rounded-full"></canvas>
+                        <canvas id="wash-fx-canvas" width="300" height="300" class="absolute inset-0 w-full h-full rounded-full pointer-events-none"></canvas>
+                    </div>
+
+                    <div class="w-full h-2.5 rounded-full bg-stone-900/90 border border-cyan-400/30 overflow-hidden z-10">
+                        <div id="wash-progress-bar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-100" style="width: 0%"></div>
+                    </div>
+
+                    <div class="w-full flex items-center justify-between text-xs text-cyan-200/75 pt-1 z-10">
+                        <span id="brush-level-info">水刷等級：Lv.1</span>
+                        <span class="text-emerald-300 font-medium">達 90% 自動閃耀揭曉克拉數與成色</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 手工鍛造工坊 (三步驟互動) ==================== -->
+        <section id="view-forge" class="absolute inset-0 pt-[52px] w-full h-full forge-bg hidden flex-col p-3 sm:p-5 overflow-hidden">
+            <div class="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-3 min-h-0">
+
+                <!-- 頂部步驟條 -->
+                <div class="glass-panel rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
+                    <div id="step-ind-1" class="flex items-center gap-1.5 text-amber-300">
+                        <span class="w-5 h-5 rounded-full bg-amber-500 text-stone-950 flex items-center justify-center text-[11px] font-black">1</span>
+                        <span>選藍圖與金屬</span>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-stone-700"></div>
+                    <div id="step-ind-2" class="flex items-center gap-1.5 text-stone-400">
+                        <span class="w-5 h-5 rounded-full bg-stone-700 text-stone-300 flex items-center justify-center text-[11px] font-black">2</span>
+                        <span>燒火加熱</span>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-stone-700"></div>
+                    <div id="step-ind-3" class="flex items-center gap-1.5 text-stone-400">
+                        <span class="w-5 h-5 rounded-full bg-stone-700 text-stone-300 flex items-center justify-center text-[11px] font-black">3</span>
+                        <span>鐵砧打鐵</span>
+                    </div>
+                </div>
+
+                <!-- 步驟 1：選擇藍圖與金屬坯料 -->
+                <div id="forge-step-1" class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 min-h-0 overflow-y-auto md:overflow-hidden">
+                    <div class="md:col-span-7 glass-panel rounded-3xl p-4 flex flex-col min-h-0">
+                        <h2 class="text-sm font-black text-amber-200 mb-2.5">📜 選擇鍛造藍圖</h2>
+                        <div id="blueprint-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-1"></div>
+                    </div>
+                    <div class="md:col-span-5 glass-panel rounded-3xl p-4 flex flex-col justify-between gap-3">
+                        <div class="flex-1 overflow-y-auto">
+                            <h2 class="text-sm font-black text-amber-200 mb-2.5">🪨 選擇金屬坯料</h2>
+                            <div id="metal-select-grid" class="grid grid-cols-2 gap-2"></div>
+                        </div>
+                        <button id="btn-to-furnace" onclick="goForgeStep(2)" disabled class="w-full py-3 rounded-2xl font-black text-sm bg-gradient-to-r from-orange-600 to-amber-500 text-white shadow-lg disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all">
+                            🔥 投入熔爐加熱 →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 步驟 2：親自燒火加熱 (熔爐區) -->
+                <div id="forge-step-2" class="hidden flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 min-h-0">
+                    <div class="md:col-span-8 glass-panel rounded-3xl p-4 flex flex-col items-center justify-between relative overflow-hidden">
+                        <canvas id="furnace-canvas" width="600" height="360" class="absolute inset-0 w-full h-full opacity-70"></canvas>
+                        <div class="w-full flex items-center justify-between z-10">
+                            <div>
+                                <h2 class="text-base font-black text-amber-100">🔥 熔爐加熱區</h2>
+                                <p id="furnace-target-label" class="text-xs text-amber-300/85">拉動鼓風機或按【空白鍵】升溫至亮橘黃區間</p>
+                            </div>
+                            <span id="furnace-temp-text" class="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums">120°C</span>
+                        </div>
+
+                        <!-- 燒紅的金屬錠視覺 -->
+                        <div class="relative z-10 flex flex-col items-center justify-center my-4">
+                            <div id="ingot-glow" class="absolute w-52 h-24 rounded-full blur-2xl opacity-40 transition-colors duration-150"></div>
+                            <div id="furnace-ingot" class="relative w-44 h-20 rounded-xl border-2 border-white/20 shadow-2xl transition-all duration-100 flex items-center justify-center font-black text-sm text-white/90 tracking-widest">
+                                金屬錠
+                            </div>
+                            <span id="furnace-status-tag" class="mt-3 px-3 py-1 rounded-full text-xs font-bold bg-stone-800/90 text-stone-300">尚未燒熱</span>
+                        </div>
+
+                        <!-- 鼓風機互動 -->
+                        <div class="w-full flex flex-col sm:flex-row items-center gap-3 z-10">
+                            <button id="bellows-btn"
+                                onpointerdown="startBellows()" onpointerup="stopBellows()" onpointerleave="stopBellows()"
+                                class="flex-1 w-full py-4 rounded-2xl font-black text-sm sm:text-base bg-gradient-to-r from-red-700 via-orange-600 to-amber-500 text-white shadow-lg shadow-orange-900/50 active:scale-95 transition-transform">
+                                💨 按住拉動鼓風機升溫 (Space)
+                            </button>
+                            <button onclick="lockTempAndGoAnvil()" class="w-full sm:w-auto px-6 py-4 rounded-2xl font-black text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg whitespace-nowrap">
+                                ⚒️ 移至鐵砧 →
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 右側垂直溫度計 -->
+                    <div class="md:col-span-4 glass-panel rounded-3xl p-4 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-sm font-black text-amber-200 mb-1">溫度計與火候評分</h3>
+                            <p class="text-xs text-stone-300/80">將金屬維持在 <span class="text-amber-300 font-bold">750°C ~ 950°C</span> 亮橘黃色區間，基礎品質最高！</p>
+                        </div>
+
+                        <div class="flex-1 flex items-center justify-center gap-5 my-3">
+                            <div class="relative w-10 h-52 sm:h-60 rounded-full bg-stone-900 border border-stone-600 overflow-hidden p-1">
+                                <!-- 最佳區間標記 -->
+                                <div class="absolute left-0 right-0 bg-amber-400/25 border-y-2 border-amber-300 z-10" style="bottom: 62.5%; height: 16.7%;"></div>
+                                <!-- 溫度水銀條 -->
+                                <div id="temp-bar-fill" class="absolute bottom-0 left-0 right-0 rounded-b-full transition-all duration-75" style="height: 10%; background: linear-gradient(to top, #57534e, #dc2626, #f59e0b, #fef08a);"></div>
+                            </div>
+                            <div class="text-xs space-y-2 text-stone-300">
+                                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-yellow-100 inline-block"></span><span>過熱白熾 (1000°C+)</span></div>
+                                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span><span class="text-amber-300 font-bold">最佳區間 (750~950°C)</span></div>
+                                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-red-600 inline-block"></span><span>暗紅加熱中</span></div>
+                                <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-stone-600 inline-block"></span><span>灰暗低溫</span></div>
+                            </div>
+                        </div>
+
+                        <button onclick="goForgeStep(1)" class="w-full py-2 rounded-xl text-xs font-bold bg-stone-800 hover:bg-stone-700 text-stone-300">
+                            ← 返回重選藍圖
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 步驟 3：親自鐵砧打鐵 (鍛打區) -->
+                <div id="forge-step-3" class="hidden flex-1 glass-panel rounded-3xl p-4 flex flex-col items-center justify-between relative overflow-hidden">
+                    <div class="w-full flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-black text-amber-100">⚒️ 鐵砧鍛打區</h2>
+                            <p class="text-xs text-amber-300/85">點擊發光的「鍛打熱點」收縮節奏圈！越準確品質越高</p>
+                        </div>
+                        <div class="text-right text-xs">
+                            <div>剩餘敲擊：<span id="anvil-hits-left" class="font-black text-amber-300 text-base">6</span> 次</div>
+                            <div>火候品質：<span id="anvil-temp-q" class="font-bold text-emerald-300">85%</span></div>
+                        </div>
+                    </div>
+
+                    <div class="relative flex-1 w-full flex items-center justify-center min-h-[240px] my-2">
+                        <canvas id="anvil-canvas" width="680" height="340" class="w-full h-full max-w-[680px] rounded-2xl border border-amber-500/20 bg-stone-950/65"></canvas>
+                    </div>
+
+                    <div class="w-full flex items-center justify-between text-xs text-stone-300">
+                        <span>目前胚體品質：<strong id="anvil-live-quality" class="text-amber-300">0%</strong></span>
+                        <span id="anvil-feedback" class="font-bold text-amber-200">準備好就點擊發光熱點敲擊！</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. 寶石切割與分配台 ==================== -->
+        <section id="view-gem" class="absolute inset-0 pt-[52px] w-full h-full gem-bg hidden flex-col p-3 sm:p-5 overflow-hidden">
+            <div class="flex-1 w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 overflow-y-auto lg:overflow-hidden">
+
+                <!-- 左欄：已洗淨大寶石原石 & 切割分配器 -->
+                <div class="lg:col-span-4 glass-panel rounded-3xl p-4 flex flex-col gap-3 min-h-0 overflow-y-auto">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-sm font-black text-purple-200">💎 1. 選擇洗淨的寶石原石</h2>
+                            <span id="gem-raw-count" class="text-xs px-2 py-0.5 rounded-full bg-purple-900/70 text-purple-200 font-bold">0</span>
+                        </div>
+                        <div id="gem-raw-list" class="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-y-auto max-h-[150px] pr-1"></div>
+                    </div>
+
+                    <!-- 切割分配器 -->
+                    <div id="cutter-panel" class="bg-stone-950/65 border border-purple-400/25 rounded-2xl p-3 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-black text-purple-200">🔪 寶石切割分配器</h3>
+                            <span id="cutter-remain-text" class="text-xs font-bold text-amber-300 tabular-nums">剩餘 0.0 ct</span>
+                        </div>
+
+                        <!-- 圓餅比例分配圖 Canvas -->
+                        <div class="flex items-center justify-center">
+                            <canvas id="gem-pie-canvas" width="210" height="120" class="w-[210px] h-[120px]"></canvas>
+                        </div>
+
+                        <div class="space-y-2 text-xs">
+                            <div class="flex items-center justify-between bg-stone-900/80 rounded-xl p-2">
+                                <div>
+                                    <div class="font-bold text-amber-200">主石切割 <span class="text-[10px] text-stone-400">(4 ct/顆)</span></div>
+                                    <div class="text-[10px] text-stone-400">適合核心主石槽</div>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="adjustCut('main', -1)" class="w-7 h-7 rounded-lg bg-stone-800 hover:bg-stone-700 font-black">-</button>
+                                    <span id="cut-main-cnt" class="w-5 text-center font-black tabular-nums">0</span>
+                                    <button onclick="adjustCut('main', 1)" class="w-7 h-7 rounded-lg bg-purple-700 hover:bg-purple-600 font-black">+</button>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between bg-stone-900/80 rounded-xl p-2">
+                                <div>
+                                    <div class="font-bold text-sky-200">側石/副石 <span class="text-[10px] text-stone-400">(2 ct/顆)</span></div>
+                                    <div class="text-[10px] text-stone-400">適合側槽或中型飾品</div>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="adjustCut('side', -1)" class="w-7 h-7 rounded-lg bg-stone-800 hover:bg-stone-700 font-black">-</button>
+                                    <span id="cut-side-cnt" class="w-5 text-center font-black tabular-nums">0</span>
+                                    <button onclick="adjustCut('side', 1)" class="w-7 h-7 rounded-lg bg-purple-700 hover:bg-purple-600 font-black">+</button>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between bg-stone-900/80 rounded-xl p-2">
+                                <div>
+                                    <div class="font-bold text-emerald-200">碎寶石 <span class="text-[10px] text-stone-400">(1 ct/顆)</span></div>
+                                    <div class="text-[10px] text-stone-400">適合密釘點綴槽位</div>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="adjustCut('small', -1)" class="w-7 h-7 rounded-lg bg-stone-800 hover:bg-stone-700 font-black">-</button>
+                                    <span id="cut-small-cnt" class="w-5 text-center font-black tabular-nums">0</span>
+                                    <button onclick="adjustCut('small', 1)" class="w-7 h-7 rounded-lg bg-purple-700 hover:bg-purple-600 font-black">+</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="btn-execute-cut" onclick="executeGemCut()" disabled class="w-full py-2.5 rounded-xl font-black text-xs bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all">
+                            ✨ 執行切割 (未分配克拉保留原石)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 中欄：已切出寶石庫 -->
+                <div class="lg:col-span-3 glass-panel rounded-3xl p-4 flex flex-col min-h-[150px] overflow-hidden">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-sm font-black text-fuchsia-200">✨ 2. 已切出寶石</h2>
+                        <span id="cut-gem-count" class="text-xs px-2 py-0.5 rounded-full bg-fuchsia-900/70 text-fuchsia-200 font-bold">0</span>
+                    </div>
+                    <p class="text-[11px] text-stone-300/80 mb-2">先點右側槽位，再點這裡的寶石即可鑲嵌（可混搭或同源套裝）。</p>
+                    <div id="cut-gems-list" class="flex-1 overflow-y-auto grid grid-cols-2 gap-2 content-start pr-1"></div>
+                </div>
+
+                <!-- 右欄：成品鑲嵌與評級 -->
+                <div class="lg:col-span-5 glass-panel rounded-3xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-sm font-black text-amber-200">👑 3. 產品鑲嵌槽位</h2>
+                            <span id="inlay-bp-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-900/70 text-amber-200 font-bold">尚未鍛造胚體</span>
+                        </div>
+                        <p id="inlay-sub-info" class="text-xs text-stone-300/80 mt-1">請先在「鍛造」完成一個胚體，或從下方點擊槽位鑲嵌。</p>
+                    </div>
+
+                    <!-- 產品預覽與槽位 -->
+                    <div class="flex-1 flex flex-col items-center justify-center gap-3">
+                        <div id="inlay-preview-svg" class="w-32 h-32 flex items-center justify-center"></div>
+                        <div id="inlay-slots-grid" class="w-full grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs text-stone-300 px-1">
+                            <span id="same-origin-bonus" class="text-emerald-300 font-bold"></span>
+                            <button onclick="clearActiveSlot()" class="text-stone-400 hover:text-white underline">卸下選中槽位</button>
+                        </div>
+                        <button id="btn-finish-work" onclick="finishArtwork()" disabled class="w-full py-3 rounded-2xl font-black text-sm bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all">
+                            🏆 完成作品並鑑定評級
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== 彈窗：作品完成與評級 ==================== -->
+    <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl p-6 max-w-sm w-full text-center border-2 border-amber-400/60 relative overflow-hidden">
+            <div id="result-aura" class="absolute inset-0 opacity-25 blur-3xl pointer-events-none"></div>
+            <div class="relative z-10">
+                <div id="result-grade" class="text-4xl font-black text-amber-300 tracking-widest mb-1">S</div>
+                <h3 id="result-title" class="text-xl font-black text-white mb-2">作品名稱</h3>
+                <div id="result-svg" class="w-36 h-36 mx-auto my-2"></div>
+                <div id="result-stats" class="text-xs text-stone-200 bg-stone-900/75 rounded-2xl p-3 space-y-1 text-left mb-4"></div>
+                <p class="text-sm text-amber-200 mb-4">估值：<span id="result-price" class="font-black text-amber-300">0</span> 🪙</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="keepArtwork()" class="py-3 rounded-2xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white">🏛️ 收入收藏架</button>
+                    <button onclick="sellArtwork()" class="py-3 rounded-2xl font-bold text-sm bg-amber-600 hover:bg-amber-500 text-white">💰 出售換金幣</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：升級商店 ==================== -->
+    <div id="shop-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('shop-modal')">
+        <div class="glass-panel rounded-3xl p-5 max-w-md w-full space-y-3">
+            <div class="flex items-center justify-between mb-1">
+                <h2 class="text-lg font-black text-amber-100">🛠️ 匠師升級商店</h2>
+                <button onclick="closeModal('shop-modal')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-sm">✕</button>
+            </div>
+            <div id="shop-items" class="space-y-2.5"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：背包與收藏架 ==================== -->
+    <div id="bag-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('bag-modal')">
+        <div class="glass-panel rounded-3xl p-5 max-w-2xl w-full max-h-[82vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-lg font-black text-amber-100">🎒 收藏架與庫存總覽</h2>
+                <button onclick="closeModal('bag-modal')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-sm">✕</button>
+            </div>
+            <div id="bag-content" class="flex-1 overflow-y-auto space-y-4 pr-1"></div>
+        </div>
+    </div>
+
+    <script>
+    // =========================================================================
+    //  資料定義：寶石、金屬、藍圖、升級
+    // =========================================================================
+    const RARITIES = {
+        common:    { label: '普通', color: '#a8a29e', glow: 'rgba(168,162,158,0.45)', mult: 1.0 },
+        rare:      { label: '稀有', color: '#38bdf8', glow: 'rgba(56,189,248,0.55)',  mult: 1.5 },
+        epic:      { label: '史詩', color: '#c084fc', glow: 'rgba(192,132,252,0.65)', mult: 2.3 },
+        legendary: { label: '傳說', color: '#fbbf24', glow: 'rgba(251,191,36,0.8)',   mult: 3.6 }
+    };
+
+    const GEMS = [
+        { id: 'quartz',   name: '白水晶', rarity: 'common',    color: '#cbd5e1', accent: '#f8fafc', valuePerCt: 12, weight: 28 },
+        { id: 'amethyst', name: '紫水晶', rarity: 'rare',      color: '#7c3aed', accent: '#e9d5ff', valuePerCt: 24, weight: 22 },
+        { id: 'jade',     name: '翡翠',   rarity: 'rare',      color: '#059669', accent: '#6ee7b7', valuePerCt: 28, weight: 18 },
+        { id: 'ruby',     name: '紅寶石', rarity: 'epic',      color: '#e11d48', accent: '#fda4af', valuePerCt: 46, weight: 12 },
+        { id: 'sapphire', name: '藍寶石', rarity: 'epic',      color: '#2563eb', accent: '#93c5fd', valuePerCt: 50, weight: 11 },
+        { id: 'diamond',  name: '鑽石',   rarity: 'legendary', color: '#06b6d4', accent: '#ecfeff', valuePerCt: 85, weight: 5 }
+    ];
+
+    const METALS = [
+        { id: 'copper',  name: '銅錠',   color: '#b45309', accent: '#f59e0b', mult: 1.0, baseVal: 25 },
+        { id: 'iron',    name: '鐵錠',   color: '#64748b', accent: '#cbd5e1', mult: 1.2, baseVal: 40 },
+        { id: 'silver',  name: '銀錠',   color: '#94a3b8', accent: '#f1f5f9', mult: 1.45, baseVal: 65 },
+        { id: 'gold',    name: '金錠',   color: '#d97706', accent: '#fef08a', mult: 1.85, baseVal: 110 },
+        { id: 'mithril', name: '秘銀錠', color: '#38bdf8', accent: '#e0f2fe', mult: 2.4, baseVal: 180 }
+    ];
+
+    const BLUEPRINTS = [
+        { id: 'ring',      name: '戒指',   icon: '💍', metalCost: 1, baseMult: 1.2, slots: ['main', 'small', 'small'] },
+        { id: 'necklace',  name: '項鍊',   icon: '📿', metalCost: 1, baseMult: 1.35, slots: ['main', 'side', 'side'] },
+        { id: 'crown',     name: '皇冠',   icon: '👑', metalCost: 2, baseMult: 1.85, slots: ['main', 'side', 'side', 'small', 'small', 'small'] },
+        { id: 'sword',     name: '寶劍',   icon: '⚔️', metalCost: 2, baseMult: 1.75, slots: ['main', 'side', 'side'] },
+        { id: 'sculpture', name: '雕塑',   icon: '🗿', metalCost: 2, baseMult: 1.55, slots: ['main', 'main', 'small'] },
+        { id: 'amulet',    name: '護身符', icon: '🔮', metalCost: 1, baseMult: 1.45, slots: ['main', 'small', 'small', 'small'] }
+    ];
+
+    const CUT_SPECS = {
+        main:  { label: '主石', ct: 4, color: '#fbbf24', mult: 1.35 },
+        side:  { label: '側石', ct: 2, color: '#38bdf8', mult: 1.15 },
+        small: { label: '碎石', ct: 1, color: '#34d399', mult: 1.0 }
+    };
+
+    function getGem(id) { return GEMS.find(g => g.id === id); }
+    function getMetal(id) { return METALS.find(m => m.id === id); }
+    function getBlueprint(id) { return BLUEPRINTS.find(b => b.id === id); }
+
+    // =========================================================================
+    //  遊戲狀態（內建新手禮包：10ct 紅寶石、8ct 藍寶石 + 基礎金屬）
+    // =========================================================================
+    const state = {
+        coins: 120,
+        muted: false,
+        zone: 'mine',
+        upgrades: { pickaxe: 1, bellows: 1, hammer: 1, cutter: 1 },
+        dirtyBag: [],
+        rawGems: [
+            { uid: 1, gemId: 'ruby', ct: 10.0, clarity: 'VVS 極淨' },
+            { uid: 2, gemId: 'sapphire', ct: 8.0, clarity: 'VS 清透' }
+        ],
+        cutGems: [],
+        metals: { copper: 3, iron: 3, silver: 2, gold: 1, mithril: 1 },
+        gallery: [],
+        nextUid: 10,
+
+        // 清洗
+        selectedDirtyUid: null,
+
+        // 鍛造
+        forgeStep: 1,
+        selectedBpId: 'ring',
+        selectedMetalId: 'gold',
+        furnaceTemp: 120,
+        lockedTemp: 120,
+        tempQuality: 0,
+        anvilHitsLeft: 6,
+        anvilScores: [],
+        anvilLiveQuality: 0,
+
+        // 進行中的鍛造胚體（進入寶石台鑲嵌）
+        activeBlank: null, // { bpId, metalId, tempQ, anvilQ, blankQ, slotGems: [] }
+        selectedRawGemUid: 1,
+        cutPlan: { main: 0, side: 0, small: 0 },
+        selectedSlotIdx: 0,
+        pendingArtwork: null,
+
+        // 多人連線狀態
+        mp: {
+            enabled: false,
+            roomId: 'OFFLINE',
+            playerId: 'local-' + Math.random().toString(36).slice(2, 8),
+            nickname: '探險礦工',
+            helmetColor: '#f59e0b',
+            onlineCount: 1,
+            swinging: false
+        }
+    };
+
+    // =========================================================================
+    //  Web Audio API 合成音效
+    // =========================================================================
+    let audioCtx = null;
+    function ensureAudio() {
+        if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function toggleMute() {
+        state.muted = !state.muted;
+        document.getElementById('mute-btn').textContent = state.muted ? '🔇' : '🔊';
+    }
+    function playSound(type) {
+        if (state.muted) return;
+        try {
+            ensureAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            if (type === 'dig' || type === 'break') {
+                const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                osc.type = type === 'dig' ? 'triangle' : 'sawtooth';
+                osc.frequency.setValueAtTime(type === 'dig' ? 160 : 120, now);
+                osc.frequency.exponentialRampToValueAtTime(36, now + (type === 'dig' ? 0.1 : 0.18));
+                g.gain.setValueAtTime(0.28, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+                osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'find') {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + i * 0.06);
+                    g.gain.setValueAtTime(0.16, now + i * 0.06); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.3);
+                    osc.connect(g); g.connect(audioCtx.destination); osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.32);
+                });
+            } else if (type === 'scrub' || type === 'bellows') {
+                const len = audioCtx.sampleRate * (type === 'scrub' ? 0.06 : 0.12);
+                const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+                const d = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.4;
+                const src = audioCtx.createBufferSource(); src.buffer = buf;
+                const flt = audioCtx.createBiquadFilter();
+                flt.type = type === 'scrub' ? 'bandpass' : 'lowpass';
+                flt.frequency.setValueAtTime(type === 'scrub' ? 1200 : 420, now);
+                const g = audioCtx.createGain();
+                g.gain.setValueAtTime(type === 'scrub' ? 0.08 : 0.16, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + (type === 'scrub' ? 0.06 : 0.12));
+                src.connect(flt); flt.connect(g); g.connect(audioCtx.destination); src.start(now);
+            } else if (type === 'anvil') {
+                const osc = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+                osc.type = 'triangle'; osc2.type = 'sine';
+                osc.frequency.setValueAtTime(980, now); osc.frequency.exponentialRampToValueAtTime(420, now + 0.25);
+                osc2.frequency.setValueAtTime(1960, now); osc2.frequency.exponentialRampToValueAtTime(1180, now + 0.22);
+                g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(g); osc2.connect(g); g.connect(audioCtx.destination);
+                osc.start(now); osc2.start(now); osc.stop(now + 0.3); osc2.stop(now + 0.3);
+            } else if (type === 'cut') {
+                const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(1500, now); osc.frequency.exponentialRampToValueAtTime(2400, now + 0.12);
+                g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.16);
+            } else if (type === 'coin') {
+                [987.77, 1318.51].forEach((f, i) => {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + i * 0.08);
+                    g.gain.setValueAtTime(0.18, now + i * 0.08); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+                    osc.connect(g); g.connect(audioCtx.destination); osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.26);
+                });
+            }
+        } catch (e) {}
+    }
+
+    // =========================================================================
+    //  SVG 圖鑑繪製
+    // =========================================================================
+    function createGemSVG(gem, sizeClass = 'w-full h-full') {
+        return `<svg viewBox="0 0 120 120" class="${sizeClass}">
+            <defs><linearGradient id="gm-${gem.id}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${gem.accent}"/><stop offset="55%" stop-color="${gem.color}"/><stop offset="100%" stop-color="#09090b"/>
+            </linearGradient></defs>
+            <polygon points="60,12 96,38 100,76 62,108 22,86 18,44" fill="url(#gm-${gem.id})" stroke="${gem.accent}" stroke-width="1.5"/>
+            <polygon points="60,12 78,52 62,108 22,86" fill="#fff" fill-opacity="0.14"/>
+            <polygon points="60,12 96,38 78,52 44,44" fill="#fff" fill-opacity="0.32"/>
+            <circle cx="46" cy="34" r="3.5" fill="#fff" fill-opacity="0.9"/>
+        </svg>`;
+    }
+
+    function createCraftSVG(bpId, metalId, primaryGem = null, sizeClass = 'w-full h-full') {
+        const m = getMetal(metalId) || METALS[3];
+        const gc = primaryGem ? primaryGem.color : m.accent;
+        const ga = primaryGem ? primaryGem.accent : '#fff';
+        let shape = '';
+        if (bpId === 'ring') {
+            shape = `<circle cx="60" cy="70" r="28" fill="none" stroke="${m.color}" stroke-width="11"/>
+                <circle cx="60" cy="70" r="28" fill="none" stroke="${m.accent}" stroke-width="2" stroke-dasharray="30 60"/>
+                <polygon points="60,18 76,34 60,52 44,34" fill="${gc}" stroke="${ga}" stroke-width="2"/>`;
+        } else if (bpId === 'necklace') {
+            shape = `<path d="M22,26 Q60,72 98,26" fill="none" stroke="${m.color}" stroke-width="4.5" stroke-linecap="round"/>
+                <polygon points="60,54 78,78 60,104 42,78" fill="${gc}" stroke="${ga}" stroke-width="2"/>`;
+        } else if (bpId === 'crown') {
+            shape = `<path d="M18,86 L24,42 L44,62 L60,26 L76,62 L96,42 L102,86 Z" fill="${m.color}" stroke="${m.accent}" stroke-width="2"/>
+                <rect x="18" y="82" width="84" height="12" rx="4" fill="${m.color}"/>
+                <polygon points="60,44 70,58 60,72 50,58" fill="${gc}" stroke="${ga}" stroke-width="1.5"/>`;
+        } else if (bpId === 'sword') {
+            shape = `<polygon points="60,10 70,66 50,66" fill="${m.accent}" stroke="${m.color}" stroke-width="2"/>
+                <rect x="34" y="66" width="52" height="10" rx="4" fill="${m.color}"/>
+                <rect x="55" y="76" width="10" height="24" rx="3" fill="#451a03"/>
+                <circle cx="60" cy="103" r="8" fill="${gc}" stroke="${ga}" stroke-width="2"/>`;
+        } else if (bpId === 'sculpture') {
+            shape = `<rect x="28" y="92" width="64" height="14" rx="4" fill="#44403c"/>
+                <polygon points="60,16 86,52 74,92 46,92 34,52" fill="${m.color}" stroke="${m.accent}" stroke-width="2"/>
+                <circle cx="60" cy="50" r="12" fill="${gc}" stroke="${ga}" stroke-width="2"/>`;
+        } else {
+            shape = `<circle cx="60" cy="60" r="38" fill="none" stroke="${m.color}" stroke-width="7"/>
+                <polygon points="60,24 88,60 60,96 32,60" fill="${gc}" stroke="${ga}" stroke-width="2"/>`;
+        }
+        return `<svg viewBox="0 0 120 120" class="${sizeClass}">${shape}</svg>`;
+    }
+
+    // =========================================================================
+    //  通用 UI 與切換
+    // =========================================================================
+    function showToast(msg, cls = 'text-amber-200 border-amber-400/50') {
+        const c = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `glass-panel toast-anim rounded-2xl px-4 py-2 text-xs font-bold border ${cls} whitespace-nowrap`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => el.remove(), 2650);
+    }
+
+    function updateHeaderUI() {
+        document.getElementById('coin-display').textContent = state.coins;
+        const bDirty = document.getElementById('badge-dirty');
+        bDirty.textContent = state.dirtyBag.length;
+        bDirty.classList.toggle('hidden', state.dirtyBag.length === 0);
+
+        const bGem = document.getElementById('badge-gem');
+        bGem.textContent = state.rawGems.length + state.cutGems.length;
+        bGem.classList.toggle('hidden', (state.rawGems.length + state.cutGems.length) === 0);
+
+        document.getElementById('mine-dirty-sum').textContent = state.dirtyBag.length;
+        document.getElementById('mine-clean-sum').textContent = state.rawGems.length;
+        const metalSum = Object.values(state.metals).reduce((a, b) => a + b, 0);
+        document.getElementById('mine-metal-sum').textContent = metalSum;
+    }
+
+    function switchZone(z) {
+        state.zone = z;
+        // 切換到工坊分頁時自動解除滑鼠鎖定，方便滑鼠操作
+        if (z !== 'mine' && document.pointerLockElement) {
+            try { document.exitPointerLock(); } catch (e) {}
+        }
+        ['mine', 'wash', 'forge', 'gem'].forEach(id => {
+            const el = document.getElementById(`view-${id}`);
+            el.classList.toggle('hidden', id !== z);
+            if (id !== 'mine') el.classList.toggle('flex', id === z);
+            document.getElementById(`tab-${id}`).classList.toggle('active-tab', id === z);
+        });
+        if (z === 'wash') renderWashView();
+        if (z === 'forge') renderForgeStepUI();
+        if (z === 'gem') renderGemView();
+    }
+
+    function openModal(id) {
+        if (id === 'shop-modal') renderShop();
+        if (id === 'bag-modal') renderBag();
+        document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === '1') switchZone('mine');
+        else if (e.key === '2') switchZone('wash');
+        else if (e.key === '3') switchZone('forge');
+        else if (e.key === '4') switchZone('gem');
+        else if (e.code === 'Space' && state.zone === 'forge' && state.forgeStep === 2) {
+            e.preventDefault();
+            bellowsActive = true;
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') bellowsActive = false;
+    });
+
+    // =========================================================================
+    //  1. Three.js 第一視角自由移動大型洞窟 & 多人連線同步
+    // =========================================================================
+    let scene, camera, renderer, raycaster, mouseNDC;
+    let mineBlocks = [], blockMap = new Map(), mineParticles = [], pickaxeGroup, dustPoints, headLamp;
+    let isSwinging = false, swingProg = 0, targetYaw = 0, targetPitch = 0, totalBlocks = 0;
+    let playerPos = new THREE.Vector3(0, 1.5, 10);
+    let playerVel = new THREE.Vector3(0, 0, 0);
+    let onGround = true, isPointerDragging = false, lastDragX = 0, lastDragY = 0;
+    const keys = { w: false, a: false, s: false, d: false, shift: false };
+    const touchMove = { f: false, b: false, l: false, r: false };
+    const WORLD_LIMIT = 19.5;
+    const PLAYER_HEIGHT = 1.5;
+
+    // 多人遠端玩家與 Firebase 控制
+    const remotePlayers = new Map();
+    let mpBackend = { active: false, db: null, unsubs: [], lastSync: 0, roomRef: null };
+
+    function pickHelmetColor(hex, btn) {
+        state.mp.helmetColor = hex;
+        document.querySelectorAll('.helmet-swatch').forEach(el => el.classList.remove('selected'));
+        if (btn) btn.classList.add('selected');
+    }
+
+    async function enterCave(wantMp) {
+        ensureAudio();
+        const nameInput = document.getElementById('mp-name-input').value.trim();
+        const roomInput = (document.getElementById('mp-room-input').value.trim().toUpperCase() || 'CAVE-01').replace(/[^A-Z0-9_-]/g, '');
+        state.mp.nickname = nameInput || ('礦工' + Math.floor(100 + Math.random() * 899));
+        state.mp.roomId = wantMp ? roomInput : 'OFFLINE';
+        document.getElementById('mp-entry-modal').classList.add('hidden');
+        updateMpHud();
+
+        if (wantMp) {
+            await initFirebaseMultiplayer(roomInput);
+        } else {
+            appendChat('系統', '已進入單人離線模式，隨時可重新整理切換多人房間。', 'text-stone-300');
+        }
+    }
+
+    function updateMpHud() {
+        const badge = document.getElementById('mp-status-badge');
+        const roomEl = document.getElementById('mp-room-display');
+        const copyBtn = document.getElementById('btn-copy-room');
+        const linkBtn = document.getElementById('btn-copy-link');
+        const countEl = document.getElementById('mp-player-count');
+        if (state.mp.enabled) {
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>${mpBackend.modeLabel || (mpBackend.active ? '多人連線中' : '多人房間')}`;
+            badge.className = 'inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300';
+            roomEl.textContent = state.mp.roomId;
+            copyBtn.classList.remove('hidden');
+            linkBtn.classList.remove('hidden');
+        } else {
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-stone-400"></span>單人模式`;
+            badge.className = 'inline-flex items-center gap-1 text-[11px] font-bold text-stone-300';
+            roomEl.textContent = 'OFFLINE';
+            copyBtn.classList.add('hidden');
+            linkBtn.classList.add('hidden');
+        }
+        countEl.textContent = `${state.mp.onlineCount} 人在線`;
+    }
+
+    function copyRoomCode() {
+        if (!state.mp.enabled) return;
+        const tmp = document.createElement('textarea');
+        tmp.value = state.mp.roomId;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try {
+            document.execCommand('copy');
+            showToast(`📋 已複製房號：${state.mp.roomId}`);
+        } catch (e) {
+            showToast(`房號：${state.mp.roomId}`);
+        }
+        tmp.remove();
+    }
+
+    function copyInviteLink() {
+        if (!state.mp.enabled) return;
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', state.mp.roomId);
+        const shareUrl = url.toString();
+        const tmp = document.createElement('textarea');
+        tmp.value = shareUrl;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try {
+            document.execCommand('copy');
+            showToast(`🔗 已複製邀請連結！快傳給朋友吧`);
+        } catch (e) {
+            showToast(`請手動分享房號：${state.mp.roomId}`);
+        }
+        tmp.remove();
+    }
+
+    function appendChat(sender, text, colorCls = 'text-stone-200') {
+        const box = document.getElementById('chat-messages');
+        if (!box) return;
+        const row = document.createElement('div');
+        row.className = colorCls;
+        row.innerHTML = `<strong class="text-amber-300">${sender}：</strong>${text}`;
+        box.appendChild(row);
+        while (box.children.length > 30) box.removeChild(box.firstChild);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendQuickChat(msg) {
+        if (state.mp.enabled && mpBackend.active) {
+            await mpBackend.pushChat(msg);
+        } else {
+            appendChat(state.mp.nickname, msg);
+        }
+        showToast(`💬 ${state.mp.nickname}：${msg}`);
+    }
+
+    async function handleChatSubmit(e) {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        const msg = input.value.trim();
+        if (!msg) return;
+        input.value = '';
+        await sendQuickChat(msg);
+    }
+
+    function createNameTagSprite(name) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(15, 12, 10, 0.72)';
+        ctx.beginPath(); ctx.roundRect(16, 12, 224, 40, 18); ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = 'bold 26px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(name, 128, 32);
+        const tex = new THREE.CanvasTexture(c);
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+        spr.scale.set(1.8, 0.45, 1);
+        spr.position.y = 2.05;
+        return spr;
+    }
+
+    function createRemotePlayerMesh(data) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(0.65, 0.9, 0.4),
+            new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.75 })
+        );
+        body.position.y = 0.75; g.add(body);
+        const head = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.46, 0.46),
+            new THREE.MeshStandardMaterial({ color: '#f5d0b5', roughness: 0.8 })
+        );
+        head.position.y = 1.42; g.add(head);
+        const helmet = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.28, 0.34, 0.24, 12),
+            new THREE.MeshStandardMaterial({ color: data.helmetColor || '#f59e0b', roughness: 0.35, metalness: 0.2 })
+        );
+        helmet.position.y = 1.66; g.add(helmet);
+        const lamp = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 8, 8),
+            new THREE.MeshBasicMaterial({ color: '#fef08a' })
+        );
+        lamp.position.set(0, 1.66, -0.32); g.add(lamp);
+
+        const pick = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.75, 0.08),
+            new THREE.MeshStandardMaterial({ color: '#92400e' })
+        );
+        pick.position.set(0.45, 0.95, -0.25);
+        pick.rotation.x = -0.6;
+        g.add(pick);
+        g.userData.pick = pick;
+        g.userData.tag = createNameTagSprite(data.nickname || '礦工');
+        g.add(g.userData.tag);
+        scene.add(g);
+        return g;
+    }
+
+    async function initFirebaseMultiplayer(roomId) {
+        try {
+            if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                throw new Error('目前環境未提供雲端連線設定');
+            }
+            const fbApp = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+            const fbAuth = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+            const fbStore = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'cave-miner-artisan-v3';
+            const firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+            const app = fbApp.initializeApp(firebaseConfig);
+            const auth = fbAuth.getAuth(app);
+            const db = fbStore.getFirestore(app);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await fbAuth.signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await fbAuth.signInAnonymously(auth);
+            }
+            const user = auth.currentUser;
+            if (!user) throw new Error('匿名驗證未完成');
+            state.mp.playerId = user.uid;
+
+            const roomBase = ['artifacts', appId, 'public', 'data', `cave_${roomId}`];
+            const playersCol = fbStore.collection(db, ...roomBase, 'players');
+            const blocksCol = fbStore.collection(db, ...roomBase, 'blocks');
+            const chatCol = fbStore.collection(db, ...roomBase, 'chat');
+            const myPlayerDoc = fbStore.doc(db, ...roomBase, 'players', user.uid);
+
+            state.mp.enabled = true;
+            mpBackend = {
+                active: true,
+                db,
+                lastSync: 0,
+                async pushPlayer() {
+                    if (!user) return;
+                    await fbStore.setDoc(myPlayerDoc, {
+                        nickname: state.mp.nickname,
+                        helmetColor: state.mp.helmetColor,
+                        x: Math.round(playerPos.x * 100) / 100,
+                        y: Math.round((playerPos.y - PLAYER_HEIGHT) * 100) / 100,
+                        z: Math.round(playerPos.z * 100) / 100,
+                        yaw: Math.round(targetYaw * 100) / 100,
+                        swing: state.mp.swinging ? 1 : 0,
+                        updatedAt: Date.now()
+                    }, { merge: true });
+                },
+                async pushBlockRemoved(key) {
+                    if (!user) return;
+                    await fbStore.setDoc(fbStore.doc(db, ...roomBase, 'blocks', key), {
+                        removed: true,
+                        by: state.mp.nickname,
+                        updatedAt: Date.now()
+                    });
+                },
+                async pushChat(text) {
+                    if (!user) return;
+                    await fbStore.addDoc(chatCol, {
+                        sender: state.mp.nickname,
+                        text,
+                        ts: Date.now()
+                    });
+                }
+            };
+
+            await mpBackend.pushPlayer();
+            updateMpHud();
+            appendChat('系統', `已加入多人洞窟房間 ${roomId}！`, 'text-emerald-300');
+
+            // 監聽同房玩家
+            fbStore.onSnapshot(playersCol, (snap) => {
+                const now = Date.now();
+                const seen = new Set();
+                let count = 0;
+                snap.forEach(docSnap => {
+                    const id = docSnap.id;
+                    const d = docSnap.data();
+                    if (!d || (now - (d.updatedAt || 0) > 60000)) return;
+                    count++;
+                    if (id === state.mp.playerId) return;
+                    seen.add(id);
+                    let rp = remotePlayers.get(id);
+                    if (!rp) {
+                        rp = { mesh: createRemotePlayerMesh(d), target: new THREE.Vector3(), yaw: 0, swing: 0 };
+                        remotePlayers.set(id, rp);
+                        showToast(`👋 ${d.nickname || '礦工'} 進入了洞窟`);
+                    }
+                    rp.target.set(d.x || 0, Math.max(0, d.y || 0), d.z || 0);
+                    rp.yaw = d.yaw || 0;
+                    rp.swing = d.swing || 0;
+                });
+                for (const [id, rp] of remotePlayers.entries()) {
+                    if (!seen.has(id)) {
+                        scene.remove(rp.mesh);
+                        remotePlayers.delete(id);
+                    }
+                }
+                state.mp.onlineCount = Math.max(1, count);
+                updateMpHud();
+            }, () => {});
+
+            // 監聽已被挖掘的土塊
+            fbStore.onSnapshot(blocksCol, (snap) => {
+                snap.forEach(docSnap => {
+                    const d = docSnap.data();
+                    if (d && d.removed) {
+                        removeBlockByKey(docSnap.id, false);
+                    }
+                });
+            }, () => {});
+
+            // 監聽聊天
+            const shownChatIds = new Set();
+            fbStore.onSnapshot(chatCol, (snap) => {
+                const msgs = [];
+                snap.forEach(docSnap => {
+                    if (shownChatIds.has(docSnap.id)) return;
+                    shownChatIds.add(docSnap.id);
+                    msgs.push(docSnap.data());
+                });
+                msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+                msgs.slice(-6).forEach(m => {
+                    if (m && m.text) appendChat(m.sender || '礦工', m.text);
+                });
+            }, () => {});
+        } catch (err) {
+            // 保持多人房間狀態，絕不自動切回單人模式；優先啟用 PeerJS P2P 跨裝置連線
+            state.mp.enabled = true;
+            state.mp.roomId = roomId;
+            const isSandboxedPreview = window.location.protocol === 'blob:' || window.location.hostname.endsWith('usercontent.goog');
+            if (typeof Peer !== 'undefined' && !isSandboxedPreview) {
+                initPeerMultiplayer(roomId);
+            } else {
+                initLocalRoomSync(roomId);
+            }
+            updateMpHud();
+        }
+    }
+
+    function initPeerMultiplayer(roomId) {
+        const hostId = `cave-miner-artisan-v3-${roomId.toLowerCase()}`;
+        const conns = new Map();
+        let hostConn = null;
+        let isHost = false;
+
+        const handlePacket = (d, fromPeerId) => {
+            if (!d) return;
+            if (isHost) {
+                conns.forEach((c, pid) => {
+                    if (pid !== fromPeerId && c.open) c.send(d);
+                });
+            }
+            if (d.type === 'player' && d.id !== state.mp.playerId) {
+                let rp = remotePlayers.get(d.id);
+                if (!rp) {
+                    rp = { mesh: createRemotePlayerMesh(d), target: new THREE.Vector3(), yaw: 0, swing: 0 };
+                    remotePlayers.set(d.id, rp);
+                    showToast(`👋 ${d.nickname || '礦工'} 進入了洞窟`);
+                    state.mp.onlineCount = 1 + remotePlayers.size;
+                    updateMpHud();
+                }
+                rp.target.set(d.x || 0, Math.max(0, d.y || 0), d.z || 0);
+                rp.yaw = d.yaw || 0;
+                rp.swing = d.swing || 0;
+            } else if (d.type === 'block' && d.key) {
+                removeBlockByKey(d.key, false);
+            } else if (d.type === 'chat' && d.text) {
+                appendChat(d.sender || '礦工', d.text);
+            }
+        };
+
+        const setupBackend = (sendFn, label) => {
+            mpBackend = {
+                active: true,
+                modeLabel: label,
+                db: null,
+                lastSync: 0,
+                async pushPlayer() {
+                    sendFn({
+                        type: 'player',
+                        id: state.mp.playerId,
+                        nickname: state.mp.nickname,
+                        helmetColor: state.mp.helmetColor,
+                        x: Math.round(playerPos.x * 100) / 100,
+                        y: Math.round((playerPos.y - PLAYER_HEIGHT) * 100) / 100,
+                        z: Math.round(playerPos.z * 100) / 100,
+                        yaw: Math.round(targetYaw * 100) / 100,
+                        swing: state.mp.swinging ? 1 : 0,
+                        updatedAt: Date.now()
+                    });
+                },
+                async pushBlockRemoved(key) {
+                    sendFn({ type: 'block', key, by: state.mp.nickname });
+                },
+                async pushChat(text) {
+                    appendChat(state.mp.nickname, text);
+                    sendFn({ type: 'chat', sender: state.mp.nickname, text });
+                }
+            };
+            updateMpHud();
+            mpBackend.pushPlayer();
+        };
+
+        const startHost = () => {
+            isHost = true;
+            let peer;
+            try {
+                peer = new Peer(hostId);
+            } catch (e) {
+                initLocalRoomSync(roomId);
+                return;
+            }
+            peer.on('open', () => {
+                setupBackend((pkt) => {
+                    conns.forEach(c => { if (c.open) c.send(pkt); });
+                }, 'P2P 房主');
+                showToast(`🌐 已建立多人房 ${roomId}（可複製連結分享）`);
+                appendChat('系統', `已建立 P2P 多人房 ${roomId}，等待朋友加入！`, 'text-emerald-300');
+            });
+            peer.on('connection', (conn) => {
+                conns.set(conn.peer, conn);
+                conn.on('data', (data) => handlePacket(data, conn.peer));
+                conn.on('close', () => {
+                    conns.delete(conn.peer);
+                    state.mp.onlineCount = Math.max(1, 1 + conns.size);
+                    updateMpHud();
+                });
+            });
+            peer.on('error', (err) => {
+                if (err.type === 'unavailable-id') {
+                    isHost = false;
+                    startClient();
+                } else {
+                    initLocalRoomSync(roomId);
+                }
+            });
+        };
+
+        const startClient = () => {
+            let peer;
+            try {
+                peer = new Peer();
+            } catch (e) {
+                initLocalRoomSync(roomId);
+                return;
+            }
+            peer.on('open', () => {
+                hostConn = peer.connect(hostId);
+                hostConn.on('open', () => {
+                    setupBackend((pkt) => {
+                        if (hostConn && hostConn.open) hostConn.send(pkt);
+                    }, 'P2P 已連線');
+                    showToast(`✅ 已成功連入多人房 ${roomId}！`);
+                    appendChat('系統', `已透過 P2P 連上房主 ${roomId}！`, 'text-emerald-300');
+                });
+                hostConn.on('data', (data) => handlePacket(data, hostId));
+                hostConn.on('close', () => {
+                    showToast('⚠ 與房主的連線已中斷');
+                });
+            });
+            peer.on('error', () => {
+                initLocalRoomSync(roomId);
+            });
+        };
+
+        startHost();
+    }
+
+    function initLocalRoomSync(roomId) {
+        if (typeof BroadcastChannel === 'undefined') return;
+        try {
+            const ch = new BroadcastChannel(`cave_room_${roomId}`);
+            const peers = new Map();
+            mpBackend = {
+                active: true,
+                db: null,
+                lastSync: 0,
+                async pushPlayer() {
+                    ch.postMessage({
+                        type: 'player',
+                        id: state.mp.playerId,
+                        nickname: state.mp.nickname,
+                        helmetColor: state.mp.helmetColor,
+                        x: Math.round(playerPos.x * 100) / 100,
+                        y: Math.round((playerPos.y - PLAYER_HEIGHT) * 100) / 100,
+                        z: Math.round(playerPos.z * 100) / 100,
+                        yaw: Math.round(targetYaw * 100) / 100,
+                        swing: state.mp.swinging ? 1 : 0,
+                        updatedAt: Date.now()
+                    });
+                },
+                async pushBlockRemoved(key) {
+                    ch.postMessage({ type: 'block', key, by: state.mp.nickname });
+                },
+                async pushChat(text) {
+                    appendChat(state.mp.nickname, text);
+                    ch.postMessage({ type: 'chat', sender: state.mp.nickname, text });
+                }
+            };
+
+            ch.onmessage = (ev) => {
+                const d = ev.data;
+                if (!d) return;
+                if (d.type === 'player' && d.id !== state.mp.playerId) {
+                    peers.set(d.id, Date.now());
+                    let rp = remotePlayers.get(d.id);
+                    if (!rp) {
+                        rp = { mesh: createRemotePlayerMesh(d), target: new THREE.Vector3(), yaw: 0, swing: 0 };
+                        remotePlayers.set(d.id, rp);
+                        showToast(`👋 ${d.nickname || '礦工'} 進入了洞窟`);
+                    }
+                    rp.target.set(d.x || 0, Math.max(0, d.y || 0), d.z || 0);
+                    rp.yaw = d.yaw || 0;
+                    rp.swing = d.swing || 0;
+                    state.mp.onlineCount = 1 + peers.size;
+                    updateMpHud();
+                } else if (d.type === 'block' && d.key) {
+                    removeBlockByKey(d.key, false);
+                } else if (d.type === 'chat' && d.text) {
+                    appendChat(d.sender || '礦工', d.text);
+                }
+            };
+
+            mpBackend.pushPlayer();
+        } catch (e) {}
+    }
+
+    function teleportToCamp() {
+        playerPos.set(0, PLAYER_HEIGHT, 10);
+        playerVel.set(0, 0, 0);
+        targetYaw = 0; targetPitch = 0;
+        showToast('🏕️ 已傳送回中央營地');
+    }
+
+    function tryJump() {
+        if (onGround) {
+            playerVel.y = 6.2;
+            onGround = false;
+        }
+    }
+
+    function buildCampProps() {
+        // 營地溫暖燈籠柱
+        const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.92 });
+        const railMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.7, roughness: 0.3 });
+        [[-3.2, 8], [3.2, 8], [-3.2, 12], [3.2, 12]].forEach(([x, z]) => {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), woodMat);
+            post.position.set(x, 1.9, z);
+            scene.add(post);
+            const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.32), new THREE.MeshBasicMaterial({ color: '#fbbf24' }));
+            lantern.position.set(x, 3.2, z);
+            scene.add(lantern);
+        });
+        const lCamp = new THREE.PointLight('#ffaa44', 2.4, 22);
+        lCamp.position.set(0, 3.4, 10);
+        scene.add(lCamp);
+
+        // 營地礦車軌道延伸進主礦道
+        const railL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 22), railMat);
+        railL.position.set(-0.65, 0.05, 1); scene.add(railL);
+        const railR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 22), railMat);
+        railR.position.set(0.65, 0.05, 1); scene.add(railR);
+        for (let z = -9; z <= 11; z += 1.4) {
+            const tie = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.2), woodMat);
+            tie.position.set(0, 0.02, z); scene.add(tie);
+        }
+
+        // 外圍洞窟邊界岩壁
+        const rockMat = new THREE.MeshStandardMaterial({ color: '#1b1510', roughness: 1 });
+        const walls = [
+            [0, 3, -20.5, 42, 8, 1], [0, 3, 20.5, 42, 8, 1],
+            [-20.5, 3, 0, 1, 8, 42], [20.5, 3, 0, 1, 8, 42]
+        ];
+        walls.forEach(([x, y, z, w, h, d]) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rockMat);
+            m.position.set(x, y, z); scene.add(m);
+        });
+    }
+
+    function initThreeMine() {
+        const canvas = document.getElementById('mine-canvas');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color('#110d0a');
+        scene.fog = new THREE.FogExp2('#110d0a', 0.036);
+
+        camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 80);
+        camera.position.copy(playerPos);
+
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        scene.add(new THREE.AmbientLight('#6b5542', 0.85));
+        headLamp = new THREE.PointLight('#ffdf9a', 1.9, 16);
+        camera.add(headLamp);
+
+        const floor = new THREE.Mesh(
+            new THREE.PlaneGeometry(44, 44),
+            new THREE.MeshStandardMaterial({ color: '#2a211a', roughness: 0.96 })
+        );
+        floor.rotation.x = -Math.PI / 2; scene.add(floor);
+        const ceil = new THREE.Mesh(
+            new THREE.PlaneGeometry(44, 44),
+            new THREE.MeshStandardMaterial({ color: '#16110d', roughness: 1 })
+        );
+        ceil.rotation.x = Math.PI / 2; ceil.position.y = 6.2; scene.add(ceil);
+
+        buildCampProps();
+
+        // 漂浮礦塵
+        const dGeo = new THREE.BufferGeometry();
+        const dPos = new Float32Array(180 * 3);
+        for (let i = 0; i < 180; i++) {
+            dPos[i*3] = (Math.random()-0.5)*36;
+            dPos[i*3+1] = Math.random()*5 + 0.5;
+            dPos[i*3+2] = (Math.random()-0.5)*36;
+        }
+        dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+        dustPoints = new THREE.Points(dGeo, new THREE.PointsMaterial({ color: '#fcd34d', size: 0.06, transparent: true, opacity: 0.4 }));
+        scene.add(dustPoints);
+
+        // 第一視角手持鐵鎬
+        pickaxeGroup = new THREE.Group();
+        const hdl = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.35, 8), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+        hdl.position.y = 0.15; pickaxeGroup.add(hdl);
+        const hd = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.12, 0.12), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.78, roughness: 0.22 }));
+        hd.position.y = 0.76; pickaxeGroup.add(hd);
+        pickaxeGroup.position.set(0.75, -0.68, -1.15);
+        pickaxeGroup.rotation.set(0.25, -0.5, 0.22);
+        camera.add(pickaxeGroup);
+        scene.add(camera);
+
+        raycaster = new THREE.Raycaster();
+        mouseNDC = new THREE.Vector2(0, 0);
+        resetMineWall(false);
+
+        // 視窗與鍵盤控制
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
+            if (k === 's' || e.key === 'ArrowDown') keys.s = true;
+            if (k === 'a' || e.key === 'ArrowLeft') keys.a = true;
+            if (k === 'd' || e.key === 'ArrowRight') keys.d = true;
+            if (e.key === 'Shift') keys.shift = true;
+            if (e.code === 'Space' && state.zone === 'mine') { e.preventDefault(); tryJump(); }
+        });
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') keys.w = false;
+            if (k === 's' || e.key === 'ArrowDown') keys.s = false;
+            if (k === 'a' || e.key === 'ArrowLeft') keys.a = false;
+            if (k === 'd' || e.key === 'ArrowRight') keys.d = false;
+            if (e.key === 'Shift') keys.shift = false;
+        });
+
+        // 滑鼠鎖定與拖曳視角
+        window.addEventListener('mousemove', (e) => {
+            if (state.zone !== 'mine') return;
+            if (document.pointerLockElement === canvas) {
+                targetYaw -= e.movementX * 0.0024;
+                targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - e.movementY * 0.0022));
+            } else if (isPointerDragging) {
+                targetYaw -= (e.clientX - lastDragX) * 0.0045;
+                targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - (e.clientY - lastDragY) * 0.004));
+                lastDragX = e.clientX; lastDragY = e.clientY;
+            }
+        });
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state.zone !== 'mine') return;
+            ensureAudio();
+            if (document.pointerLockElement !== canvas && e.pointerType === 'mouse') {
+                isPointerDragging = true;
+                lastDragX = e.clientX; lastDragY = e.clientY;
+                if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (err) {} }
+            }
+            performMineHit(true);
+        });
+        window.addEventListener('pointerup', () => { isPointerDragging = false; });
+
+        animateMine();
+    }
+
+    function addVoxelBlock(x, y, z, oreColor = null) {
+        const key = `${Math.round(x)}_${Math.round(y)}_${Math.round(z)}`;
+        const baseColors = ['#574132', '#4a3728', '#634836', '#3f3025'];
+        const col = oreColor || baseColors[Math.floor(Math.random() * baseColors.length)];
+        const mat = oreColor
+            ? new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.55 })
+            : new THREE.MeshStandardMaterial({ color: col, roughness: 0.92 });
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), mat);
+        mesh.position.set(x, y + 0.5, z);
+        mesh.userData = { key, hp: 2, baseColor: col, isOre: !!oreColor };
+        scene.add(mesh);
+        mineBlocks.push(mesh);
+        blockMap.set(key, mesh);
+    }
+
+    function removeBlockByKey(key, syncRemote = false) {
+        const block = blockMap.get(key);
+        if (!block) return;
+        scene.remove(block);
+        blockMap.delete(key);
+        mineBlocks = mineBlocks.filter(b => b !== block);
+        updateBlocksUI();
+        if (syncRemote && state.mp.enabled && mpBackend.active) {
+            mpBackend.pushBlockRemoved(key).catch(() => {});
+        }
+    }
+
+    function resetMineWall(manual = false) {
+        mineBlocks.forEach(b => scene.remove(b));
+        mineBlocks = [];
+        blockMap.clear();
+
+        // 主礦道盡頭大礦牆
+        for (let y = 0; y < 3; y++) {
+            for (let x = -5; x <= 5; x++) {
+                const ore = Math.random() < 0.28 ? (Math.random() < 0.5 ? '#e11d48' : '#38bdf8') : null;
+                addVoxelBlock(x, y, -8, ore);
+            }
+        }
+        // 左側水晶礦道與右側深層礦脈
+        for (let y = 0; y < 2; y++) {
+            for (let z = -6; z <= 3; z += 1.5) {
+                const oreL = Math.random() < 0.35 ? '#7c3aed' : null;
+                addVoxelBlock(-8, y, Math.round(z), oreL);
+                const oreR = Math.random() < 0.35 ? '#f59e0b' : null;
+                addVoxelBlock(8, y, Math.round(z), oreR);
+            }
+        }
+        // 深處水晶寶礦簇
+        [[-5, 0, -14], [0, 0, -15], [5, 0, -14]].forEach(([bx, by, bz]) => {
+            addVoxelBlock(bx, by, bz, '#06b6d4');
+            addVoxelBlock(bx, by + 1, bz, '#fbbf24');
+        });
+
+        totalBlocks = mineBlocks.length;
+        updateBlocksUI();
+        if (manual) showToast('🔄 洞窟礦層已刷新！');
+    }
+
+    function performMineHit(fromCenter = true) {
+        if (state.zone !== 'mine') return;
+        isSwinging = true; swingProg = 0; state.mp.swinging = true;
+        mouseNDC.set(0, 0);
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObjects(mineBlocks);
+        if (hits.length > 0 && hits[0].distance <= 5.5) {
+            hitBlock(hits[0].object, hits[0].point);
+        } else {
+            playSound('dig');
+        }
+    }
+
+    function updateBlocksUI() {
+        document.getElementById('blocks-left').textContent = `${mineBlocks.length} / ${totalBlocks}`;
+        const pct = totalBlocks > 0 ? (mineBlocks.length / totalBlocks) * 100 : 0;
+        document.getElementById('blocks-bar').style.width = `${pct}%`;
+    }
+
+    function spawnMineParticles(pos, colorHex, cnt = 8) {
+        const geo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+        const mat = new THREE.MeshStandardMaterial({ color: colorHex });
+        for (let i = 0; i < cnt; i++) {
+            const p = new THREE.Mesh(geo, mat);
+            p.position.copy(pos);
+            p.userData = { vel: new THREE.Vector3((Math.random()-0.5)*4, Math.random()*3.5+1, (Math.random()-0.5)*4), life: 0.6 };
+            scene.add(p); mineParticles.push(p);
+        }
+    }
+
+    function hitBlock(block, pt) {
+        block.userData.hp -= (1 + Math.floor((state.upgrades.pickaxe - 1) * 0.5));
+        const view = document.getElementById('view-mine');
+        view.classList.remove('shake'); void view.offsetWidth; view.classList.add('shake');
+        spawnMineParticles(pt, block.userData.baseColor, 7);
+
+        if (block.userData.hp > 0) {
+            playSound('dig'); block.scale.multiplyScalar(0.91);
+        } else {
+            playSound('break');
+            const bPos = block.position.clone();
+            removeBlockByKey(block.userData.key, true);
+
+            const roll = Math.random();
+            if (roll < 0.56 || block.userData.isOre) {
+                const gem = GEMS[Math.floor(Math.random() * GEMS.length)];
+                const ct = Math.round((6 + Math.random() * 6 + (state.upgrades.pickaxe - 1) * 0.8) * 10) / 10;
+                const clarities = ['VS 清透', 'VVS 極淨', 'SI 微瑕', 'FL 完美'];
+                const clarity = clarities[Math.floor(Math.random() * clarities.length)];
+                state.dirtyBag.push({ uid: state.nextUid++, gemId: gem.id, ct, clarity });
+                playSound('find');
+                spawnMineParticles(bPos, gem.accent, 12);
+                showToast(`💎 挖到 ${ct.toFixed(1)} ct ${gem.name}原石！`);
+            } else {
+                const mRoll = Math.random();
+                const metal = mRoll < 0.35 ? METALS[0] : mRoll < 0.65 ? METALS[1] : mRoll < 0.83 ? METALS[2] : mRoll < 0.94 ? METALS[3] : METALS[4];
+                state.metals[metal.id] = (state.metals[metal.id] || 0) + 1;
+                playSound('coin');
+                showToast(`🪨 獲得金屬礦石：${metal.name} x1`);
+            }
+            updateHeaderUI();
+        }
+    }
+
+    function animateMine() {
+        requestAnimationFrame(animateMine);
+        if (state.zone !== 'mine') return;
+
+        // 自由移動與簡易邊界碰撞
+        const moveF = (keys.w || touchMove.f ? 1 : 0) - (keys.s || touchMove.b ? 1 : 0);
+        const moveR = (keys.d || touchMove.r ? 1 : 0) - (keys.a || touchMove.l ? 1 : 0);
+        const speed = keys.shift ? 0.17 : 0.105;
+        if (moveF !== 0 || moveR !== 0) {
+            const forward = new THREE.Vector3(-Math.sin(targetYaw), 0, -Math.cos(targetYaw));
+            const right = new THREE.Vector3(Math.cos(targetYaw), 0, -Math.sin(targetYaw));
+            const dir = forward.multiplyScalar(moveF).add(right.multiplyScalar(moveR)).normalize();
+            playerPos.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, playerPos.x + dir.x * speed));
+            playerPos.z = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, playerPos.z + dir.z * speed));
+        }
+
+        // 重力與跳躍
+        playerVel.y -= 0.018;
+        playerPos.y += playerVel.y * 0.14;
+        if (playerPos.y <= PLAYER_HEIGHT) {
+            playerPos.y = PLAYER_HEIGHT;
+            playerVel.y = 0;
+            onGround = true;
+        }
+
+        camera.position.copy(playerPos);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = targetYaw;
+        camera.rotation.x = targetPitch;
+
+        if (isSwinging) {
+            swingProg += 0.16;
+            const arc = Math.sin(swingProg * Math.PI);
+            pickaxeGroup.rotation.x = 0.25 - arc * 1.15;
+            if (swingProg >= 1) {
+                isSwinging = false;
+                state.mp.swinging = false;
+                pickaxeGroup.rotation.x = 0.25;
+            }
+        }
+        if (dustPoints) dustPoints.rotation.y += 0.0005;
+
+        // 平滑更新其他玩家 3D 礦工造型
+        remotePlayers.forEach(rp => {
+            rp.mesh.position.lerp(rp.target, 0.18);
+            rp.mesh.rotation.y = rp.yaw;
+            if (rp.mesh.userData.pick) {
+                rp.mesh.userData.pick.rotation.x = rp.swing ? Math.sin(performance.now() * 0.025) * 1.0 - 0.5 : -0.6;
+            }
+        });
+
+        // 定期同步位置到 Firebase
+        const now = performance.now();
+        if (state.mp.enabled && mpBackend.active && now - mpBackend.lastSync > 140) {
+            mpBackend.lastSync = now;
+            mpBackend.pushPlayer().catch(() => {});
+        }
+
+        for (let i = mineParticles.length - 1; i >= 0; i--) {
+            const p = mineParticles[i];
+            p.position.addScaledVector(p.userData.vel, 0.016);
+            p.userData.vel.y -= 9.8 * 0.016;
+            p.userData.life -= 0.016;
+            if (p.userData.life <= 0) { scene.remove(p); mineParticles.splice(i, 1); }
+        }
+        renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    //  2. 清洗池 (2D Canvas 刷洗)
+    // =========================================================================
+    const washCanvas = document.getElementById('wash-canvas');
+    const washCtx = washCanvas.getContext('2d');
+    const washFxCanvas = document.getElementById('wash-fx-canvas');
+    const washFxCtx = washFxCanvas.getContext('2d');
+    let isScrubbing = false, washDone = false, washBubbles = [], lastScrubSnd = 0;
+
+    function renderWashView() {
+        document.getElementById('dirty-count').textContent = state.dirtyBag.length;
+        const list = document.getElementById('dirty-list');
+        if (state.dirtyBag.length === 0) {
+            list.innerHTML = `<div class="text-xs text-cyan-200/60 p-3 text-center">沒有未洗原石。<br>先去洞窟挖礦吧！</div>`;
+            state.selectedDirtyUid = null;
+            document.getElementById('wash-target-name').textContent = '請選擇一顆原石開始清洗';
+            document.getElementById('wash-mineral-svg').innerHTML = '';
+            washCtx.clearRect(0, 0, 300, 300);
+            document.getElementById('wash-percent').textContent = '0%';
+            document.getElementById('wash-progress-bar').style.width = '0%';
+            return;
+        }
+        if (!state.selectedDirtyUid || !state.dirtyBag.some(i => i.uid === state.selectedDirtyUid)) {
+            state.selectedDirtyUid = state.dirtyBag[0].uid;
+        }
+        list.innerHTML = state.dirtyBag.map(item => {
+            const g = getGem(item.gemId);
+            const active = item.uid === state.selectedDirtyUid;
+            return `<button onclick="state.selectedDirtyUid=${item.uid};renderWashView()" class="shrink-0 md:w-full flex items-center gap-2 p-2.5 rounded-2xl border text-left ${active ? 'bg-cyan-900/65 border-cyan-300' : 'bg-stone-900/60 border-white/10'}">
+                <span class="text-xl">🪨</span>
+                <div><div class="text-xs font-bold text-white">${g.name}原石</div><div class="text-[10px] text-cyan-200/75">約 ${item.ct} ct</div></div>
+            </button>`;
+        }).join('');
+        setupWashCanvas();
+    }
+
+    function setupWashCanvas() {
+        const item = state.dirtyBag.find(i => i.uid === state.selectedDirtyUid);
+        if (!item) return;
+        const g = getGem(item.gemId);
+        washDone = false;
+        document.getElementById('wash-target-name').textContent = `清洗中：${g.name}原石`;
+        document.getElementById('wash-mineral-svg').innerHTML = createGemSVG(g);
+        document.getElementById('wash-mineral-svg').style.opacity = '1';
+        document.getElementById('wash-glow').style.backgroundColor = RARITIES[g.rarity].glow;
+        document.getElementById('wash-glow').style.opacity = '0.25';
+        document.getElementById('wash-percent').textContent = '0%';
+        document.getElementById('wash-progress-bar').style.width = '0%';
+
+        washCtx.globalCompositeOperation = 'source-over';
+        washCtx.clearRect(0, 0, 300, 300);
+        washCtx.fillStyle = '#4a3225';
+        washCtx.beginPath(); washCtx.arc(150, 150, 120, 0, Math.PI * 2); washCtx.fill();
+        for (let i = 0; i < 160; i++) {
+            const a = Math.random() * Math.PI * 2, r = Math.random() * 110;
+            washCtx.fillStyle = Math.random() > 0.5 ? '#5c4033' : '#2c1e18';
+            washCtx.beginPath(); washCtx.arc(150 + Math.cos(a)*r, 150 + Math.sin(a)*r, 3 + Math.random()*5, 0, Math.PI*2); washCtx.fill();
+        }
+    }
+
+    washCanvas.addEventListener('pointerdown', (e) => { ensureAudio(); isScrubbing = true; scrubAt(e.clientX, e.clientY); });
+    window.addEventListener('pointermove', (e) => { if (isScrubbing && state.zone === 'wash') scrubAt(e.clientX, e.clientY); });
+    window.addEventListener('pointerup', () => isScrubbing = false);
+
+    function scrubAt(cx, cy) {
+        if (!state.selectedDirtyUid || washDone) return;
+        const r = washCanvas.getBoundingClientRect();
+        const x = ((cx - r.left) / r.width) * 300, y = ((cy - r.top) / r.height) * 300;
+        washCtx.globalCompositeOperation = 'destination-out';
+        washCtx.beginPath(); washCtx.arc(x, y, 28, 0, Math.PI * 2); washCtx.fill();
+        washBubbles.push({ x: x+(Math.random()-0.5)*20, y: y+(Math.random()-0.5)*20, r: 4+Math.random()*5, alpha: 0.9 });
+        if (performance.now() - lastScrubSnd > 85) { playSound('scrub'); lastScrubSnd = performance.now(); }
+
+        const d = washCtx.getImageData(30, 30, 240, 240).data;
+        let clr = 0, tot = 0;
+        for (let i = 3; i < d.length; i += 16) { tot++; if (d[i] < 40) clr++; }
+        const pct = Math.min(100, Math.max(0, Math.round(((clr / tot) * 100 - 20) / 0.72)));
+        document.getElementById('wash-percent').textContent = `${pct}%`;
+        document.getElementById('wash-progress-bar').style.width = `${pct}%`;
+        if (pct >= 90 && !washDone) {
+            washDone = true;
+            washCtx.clearRect(0, 0, 300, 300);
+            document.getElementById('wash-percent').textContent = '100%';
+            document.getElementById('wash-progress-bar').style.width = '100%';
+            document.getElementById('wash-glow').style.opacity = '0.9';
+            playSound('find');
+            const idx = state.dirtyBag.findIndex(i => i.uid === state.selectedDirtyUid);
+            if (idx !== -1) {
+                const [item] = state.dirtyBag.splice(idx, 1);
+                state.rawGems.push(item);
+                const g = getGem(item.gemId);
+                showToast(`✨ 洗淨完成！${item.ct.toFixed(1)} ct ${g.name}（${item.clarity}）`);
+                updateHeaderUI();
+                setTimeout(() => { if (state.zone === 'wash') renderWashView(); }, 950);
+            }
+        }
+    }
+
+    function animateWashFx() {
+        requestAnimationFrame(animateWashFx);
+        if (state.zone !== 'wash') return;
+        washFxCtx.clearRect(0, 0, 300, 300);
+        for (let i = washBubbles.length - 1; i >= 0; i--) {
+            const b = washBubbles[i]; b.y -= 1.5; b.alpha -= 0.035;
+            washFxCtx.strokeStyle = `rgba(165,243,252,${b.alpha})`;
+            washFxCtx.beginPath(); washFxCtx.arc(b.x, b.y, b.r, 0, Math.PI*2); washFxCtx.stroke();
+            if (b.alpha <= 0) washBubbles.splice(i, 1);
+        }
+    }
+
+    // =========================================================================
+    //  3. 手工鍛造工坊：藍圖 -> 熔爐加熱 -> 鐵砧打鐵
+    // =========================================================================
+    let bellowsActive = false, furnaceParticles = [], anvilTarget = null, anvilSparks = [];
+    const furnaceCanvas = document.getElementById('furnace-canvas');
+    const furnaceCtx = furnaceCanvas.getContext('2d');
+    const anvilCanvas = document.getElementById('anvil-canvas');
+    const anvilCtx = anvilCanvas.getContext('2d');
+
+    function goForgeStep(step) {
+        state.forgeStep = step;
+        if (step === 2) {
+            state.furnaceTemp = 120;
+            bellowsActive = false;
+        }
+        if (step === 3) {
+            state.anvilHitsLeft = 6;
+            state.anvilScores = [];
+            state.anvilLiveQuality = Math.round(state.tempQuality * 0.5);
+            spawnAnvilTarget();
+        }
+        renderForgeStepUI();
+    }
+
+    function renderForgeStepUI() {
+        [1, 2, 3].forEach(s => {
+            document.getElementById(`forge-step-${s}`).classList.toggle('hidden', state.forgeStep !== s);
+            const ind = document.getElementById(`step-ind-${s}`);
+            ind.className = s === state.forgeStep
+                ? 'flex items-center gap-1.5 text-amber-300 font-black'
+                : s < state.forgeStep
+                    ? 'flex items-center gap-1.5 text-emerald-300 font-bold'
+                    : 'flex items-center gap-1.5 text-stone-400';
+        });
+
+        if (state.forgeStep === 1) renderForgeStep1();
+        if (state.forgeStep === 2) {
+            const bp = getBlueprint(state.selectedBpId);
+            const m = getMetal(state.selectedMetalId);
+            document.getElementById('furnace-ingot').textContent = m.name;
+            document.getElementById('furnace-target-label').textContent = `正在加熱：${m.name} (${bp.name}坯料)`;
+        }
+        if (state.forgeStep === 3) {
+            document.getElementById('anvil-hits-left').textContent = state.anvilHitsLeft;
+            document.getElementById('anvil-temp-q').textContent = `${state.tempQuality}%`;
+            document.getElementById('anvil-live-quality').textContent = `${state.anvilLiveQuality}%`;
+        }
+    }
+
+    function renderForgeStep1() {
+        document.getElementById('blueprint-grid').innerHTML = BLUEPRINTS.map(bp => {
+            const active = bp.id === state.selectedBpId;
+            const slotTxt = bp.slots.map(s => s === 'main' ? '主' : s === 'side' ? '側' : '碎').join('・');
+            return `<button onclick="state.selectedBpId='${bp.id}';renderForgeStep1()" class="p-3 rounded-2xl border text-left flex flex-col gap-1 transition-all ${active ? 'bg-amber-900/65 border-amber-300 shadow-lg' : 'bg-stone-900/70 border-white/10 hover:bg-stone-800/80'}">
+                <div class="flex items-center justify-between"><span class="text-2xl">${bp.icon}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-black/30 text-amber-200">需${bp.metalCost}錠</span></div>
+                <div class="text-sm font-black text-white">${bp.name}</div>
+                <div class="text-[10px] text-amber-200/80">槽位：${slotTxt}</div>
+            </button>`;
+        }).join('');
+
+        const bp = getBlueprint(state.selectedBpId);
+        document.getElementById('metal-select-grid').innerHTML = METALS.map(m => {
+            const qty = state.metals[m.id] || 0;
+            const ok = qty >= bp.metalCost;
+            const active = m.id === state.selectedMetalId;
+            return `<button onclick="state.selectedMetalId='${m.id}';renderForgeStep1()" ${!ok ? 'disabled' : ''} class="p-2.5 rounded-2xl border text-left transition-all ${active && ok ? 'bg-amber-900/65 border-amber-300' : 'bg-stone-900/70 border-white/10'} disabled:opacity-35">
+                <div class="text-xs font-black" style="color:${m.accent}">${m.name}</div>
+                <div class="text-[10px] text-stone-300">庫存：${qty} 錠</div>
+            </button>`;
+        }).join('');
+
+        const canStart = (state.metals[state.selectedMetalId] || 0) >= bp.metalCost;
+        document.getElementById('btn-to-furnace').disabled = !canStart;
+    }
+
+    function startBellows() { ensureAudio(); bellowsActive = true; playSound('bellows'); }
+    function stopBellows() { bellowsActive = false; }
+
+    function getTempColor(t) {
+        if (t < 400) return { bg: '#57534e', glow: 'rgba(87,83,78,0.2)', label: '灰暗低溫' };
+        if (t < 750) return { bg: '#b91c1c', glow: 'rgba(220,38,38,0.55)', label: '暗紅加熱中' };
+        if (t <= 950) return { bg: '#f59e0b', glow: 'rgba(251,191,36,0.9)', label: '★ 最佳鍛造區間！' };
+        return { bg: '#fef08a', glow: 'rgba(254,249,195,0.95)', label: '⚠ 過熱白熾！' };
+    }
+
+    function lockTempAndGoAnvil() {
+        const t = state.furnaceTemp;
+        state.lockedTemp = t;
+        const margin = (state.upgrades.bellows - 1) * 20;
+        if (t >= 750 - margin && t <= 950 + margin) state.tempQuality = 92 + Math.floor(Math.random() * 9);
+        else if (t >= 600 && t <= 1080) state.tempQuality = 72 + Math.floor(Math.random() * 14);
+        else state.tempQuality = 45 + Math.floor(Math.random() * 15);
+        playSound('anvil');
+        showToast(`🔥 火候鎖定：${Math.round(t)}°C（火候品質 ${state.tempQuality}%）`);
+        goForgeStep(3);
+    }
+
+    // 鐵砧熱點節奏小遊戲
+    function spawnAnvilTarget() {
+        anvilTarget = {
+            x: 160 + Math.random() * 360,
+            y: 120 + Math.random() * 110,
+            radius: 64,
+            minR: 18,
+            shrinkSpeed: 0.72
+        };
+    }
+
+    anvilCanvas.addEventListener('pointerdown', (e) => {
+        if (state.zone !== 'forge' || state.forgeStep !== 3 || !anvilTarget || state.anvilHitsLeft <= 0) return;
+        ensureAudio();
+        const r = anvilCanvas.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * anvilCanvas.width;
+        const y = ((e.clientY - r.top) / r.height) * anvilCanvas.height;
+        const dist = Math.hypot(x - anvilTarget.x, y - anvilTarget.y);
+
+        let hitQ = 55;
+        let msg = '勉強命中';
+        const bonusR = (state.upgrades.hammer - 1) * 8;
+        if (dist <= 38 + bonusR && anvilTarget.radius <= 36 + bonusR) {
+            hitQ = 100; msg = '⚡ 完美鍛打！火花四射';
+        } else if (dist <= 64 + bonusR) {
+            hitQ = 82; msg = '👍 良好敲擊';
+        }
+        state.anvilScores.push(hitQ);
+        state.anvilHitsLeft--;
+        playSound('anvil');
+
+        for (let i = 0; i < 16; i++) {
+            anvilSparks.push({ x: anvilTarget.x, y: anvilTarget.y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.8)*9, life: 1 });
+        }
+
+        const avgAnvil = state.anvilScores.reduce((a, b) => a + b, 0) / state.anvilScores.length;
+        state.anvilLiveQuality = Math.round(state.tempQuality * 0.45 + avgAnvil * 0.55);
+        document.getElementById('anvil-hits-left').textContent = state.anvilHitsLeft;
+        document.getElementById('anvil-live-quality').textContent = `${state.anvilLiveQuality}%`;
+        document.getElementById('anvil-feedback').textContent = msg;
+
+        if (state.anvilHitsLeft <= 0) {
+            const bp = getBlueprint(state.selectedBpId);
+            state.metals[state.selectedMetalId] = Math.max(0, (state.metals[state.selectedMetalId] || 0) - bp.metalCost);
+            state.activeBlank = {
+                bpId: state.selectedBpId,
+                metalId: state.selectedMetalId,
+                tempQ: state.tempQuality,
+                anvilQ: Math.round(avgAnvil),
+                blankQ: state.anvilLiveQuality,
+                slotGems: new Array(bp.slots.length).fill(null)
+            };
+            state.selectedSlotIdx = 0;
+            updateHeaderUI();
+            playSound('find');
+            showToast(`⚒️ 鍛造完成！胚體品質 ${state.anvilLiveQuality}%，前往寶石台鑲嵌！`);
+            setTimeout(() => switchZone('gem'), 750);
+        } else {
+            spawnAnvilTarget();
+        }
+    });
+
+    function animateForgeCanvases() {
+        requestAnimationFrame(animateForgeCanvases);
+        if (state.zone !== 'forge') return;
+
+        if (state.forgeStep === 2) {
+            // 溫度變化
+            if (bellowsActive) {
+                state.furnaceTemp = Math.min(1200, state.furnaceTemp + 5.8);
+                if (Math.random() < 0.45) {
+                    furnaceParticles.push({ x: 240 + Math.random()*120, y: 290, vx: (Math.random()-0.5)*2, vy: -2-Math.random()*3.5, life: 1 });
+                }
+            } else {
+                state.furnaceTemp = Math.max(120, state.furnaceTemp - 1.8);
+            }
+            const t = state.furnaceTemp;
+            const info = getTempColor(t);
+            document.getElementById('furnace-temp-text').textContent = `${Math.round(t)}°C`;
+            document.getElementById('temp-bar-fill').style.height = `${Math.min(100, (t / 1200) * 100)}%`;
+            const ingot = document.getElementById('furnace-ingot');
+            ingot.style.backgroundColor = info.bg;
+            document.getElementById('ingot-glow').style.backgroundColor = info.glow;
+            document.getElementById('furnace-status-tag').textContent = info.label;
+
+            furnaceCtx.clearRect(0, 0, 600, 360);
+            for (let i = furnaceParticles.length - 1; i >= 0; i--) {
+                const p = furnaceParticles[i];
+                p.x += p.vx; p.y += p.vy; p.life -= 0.025;
+                furnaceCtx.fillStyle = `rgba(251,146,60,${p.life})`;
+                furnaceCtx.beginPath(); furnaceCtx.arc(p.x, p.y, 4 + (1-p.life)*6, 0, Math.PI*2); furnaceCtx.fill();
+                if (p.life <= 0) furnaceParticles.splice(i, 1);
+            }
+        }
+
+        if (state.forgeStep === 3) {
+            anvilCtx.clearRect(0, 0, 680, 340);
+            // 繪製鐵砧與熱胚
+            anvilCtx.fillStyle = '#292524';
+            anvilCtx.fillRect(110, 210, 460, 70);
+            anvilCtx.fillStyle = '#57534e';
+            anvilCtx.fillRect(140, 195, 400, 22);
+            const tInfo = getTempColor(state.lockedTemp);
+            anvilCtx.fillStyle = tInfo.bg;
+            anvilCtx.beginPath(); anvilCtx.roundRect(190, 145, 300, 50, 12); anvilCtx.fill();
+
+            if (anvilTarget) {
+                anvilTarget.radius -= anvilTarget.shrinkSpeed;
+                if (anvilTarget.radius < anvilTarget.minR) anvilTarget.radius = 64;
+                anvilCtx.strokeStyle = '#fde047'; anvilCtx.lineWidth = 4;
+                anvilCtx.beginPath(); anvilCtx.arc(anvilTarget.x, anvilTarget.y, anvilTarget.radius, 0, Math.PI*2); anvilCtx.stroke();
+                anvilCtx.fillStyle = 'rgba(251,191,36,0.35)';
+                anvilCtx.beginPath(); anvilCtx.arc(anvilTarget.x, anvilTarget.y, 20, 0, Math.PI*2); anvilCtx.fill();
+            }
+
+            for (let i = anvilSparks.length - 1; i >= 0; i--) {
+                const s = anvilSparks[i];
+                s.x += s.vx; s.y += s.vy; s.vy += 0.35; s.life -= 0.035;
+                anvilCtx.fillStyle = `rgba(254,240,138,${s.life})`;
+                anvilCtx.beginPath(); anvilCtx.arc(s.x, s.y, 3.5, 0, Math.PI*2); anvilCtx.fill();
+                if (s.life <= 0) anvilSparks.splice(i, 1);
+            }
+        }
+    }
+
+    // =========================================================================
+    //  4. 寶石切割與分配台 & 鑲嵌製作
+    // =========================================================================
+    function renderGemView() {
+        document.getElementById('gem-raw-count').textContent = state.rawGems.length;
+        const rawList = document.getElementById('gem-raw-list');
+
+        if (state.rawGems.length === 0) {
+            rawList.innerHTML = `<div class="text-xs text-stone-400 p-2">暫無洗淨的寶石原石。</div>`;
+            state.selectedRawGemUid = null;
+        } else {
+            if (!state.selectedRawGemUid || !state.rawGems.some(g => g.uid === state.selectedRawGemUid)) {
+                state.selectedRawGemUid = state.rawGems[0].uid;
+                state.cutPlan = { main: 0, side: 0, small: 0 };
+            }
+            rawList.innerHTML = state.rawGems.map(rg => {
+                const g = getGem(rg.gemId);
+                const active = rg.uid === state.selectedRawGemUid;
+                return `<button onclick="state.selectedRawGemUid=${rg.uid};state.cutPlan={main:0,side:0,small:0};renderGemView()" class="shrink-0 lg:w-full flex items-center gap-2 p-2 rounded-2xl border text-left ${active ? 'bg-purple-900/65 border-purple-300' : 'bg-stone-900/70 border-white/10'}">
+                    <div class="w-9 h-9">${createGemSVG(g)}</div>
+                    <div>
+                        <div class="text-xs font-bold text-white">${g.name} <span class="text-amber-300">${rg.ct.toFixed(1)}ct</span></div>
+                        <div class="text-[10px] text-purple-200/80">${rg.clarity}</div>
+                    </div>
+                </button>`;
+            }).join('');
+        }
+
+        renderCutterPanel();
+        renderCutGemsList();
+        renderInlayPanel();
+    }
+
+    function getCutPlanUsedCt() {
+        return state.cutPlan.main * 4 + state.cutPlan.side * 2 + state.cutPlan.small * 1;
+    }
+
+    function renderCutterPanel() {
+        const rg = state.rawGems.find(i => i.uid === state.selectedRawGemUid);
+        const canvas = document.getElementById('gem-pie-canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        document.getElementById('cut-main-cnt').textContent = state.cutPlan.main;
+        document.getElementById('cut-side-cnt').textContent = state.cutPlan.side;
+        document.getElementById('cut-small-cnt').textContent = state.cutPlan.small;
+
+        if (!rg) {
+            document.getElementById('cutter-remain-text').textContent = '剩餘 0.0 ct';
+            document.getElementById('btn-execute-cut').disabled = true;
+            return;
+        }
+
+        const used = getCutPlanUsedCt();
+        const remain = Math.max(0, rg.ct - used);
+        document.getElementById('cutter-remain-text').textContent = `剩餘 ${remain.toFixed(1)} ct`;
+        document.getElementById('btn-execute-cut').disabled = used <= 0;
+
+        // 繪製圓餅切割比例圖
+        const slices = [
+            { val: state.cutPlan.main * 4, color: '#fbbf24' },
+            { val: state.cutPlan.side * 2, color: '#38bdf8' },
+            { val: state.cutPlan.small * 1, color: '#34d399' },
+            { val: remain, color: '#44403c' }
+        ];
+        let start = -Math.PI / 2;
+        slices.forEach(s => {
+            if (s.val <= 0) return;
+            const ang = (s.val / rg.ct) * Math.PI * 2;
+            ctx.fillStyle = s.color;
+            ctx.beginPath(); ctx.moveTo(65, 60); ctx.arc(65, 60, 48, start, start + ang); ctx.closePath(); ctx.fill();
+            start += ang;
+        });
+        ctx.fillStyle = '#0b0912';
+        ctx.beginPath(); ctx.arc(65, 60, 22, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`${rg.ct.toFixed(0)}ct`, 65, 64);
+
+        // 圖例
+        const legends = [
+            { lbl: '主石', c: '#fbbf24', y: 34 },
+            { lbl: '側石', c: '#38bdf8', y: 58 },
+            { lbl: '碎石', c: '#34d399', y: 82 },
+            { lbl: '留存', c: '#44403c', y: 106 }
+        ];
+        ctx.textAlign = 'left';
+        legends.forEach(l => {
+            ctx.fillStyle = l.c; ctx.fillRect(130, l.y - 9, 10, 10);
+            ctx.fillStyle = '#e7e5e4'; ctx.fillText(l.lbl, 146, l.y);
+        });
+    }
+
+    function adjustCut(type, delta) {
+        const rg = state.rawGems.find(i => i.uid === state.selectedRawGemUid);
+        if (!rg) return;
+        const nextVal = state.cutPlan[type] + delta;
+        if (nextVal < 0) return;
+        const testUsed = getCutPlanUsedCt() + delta * CUT_SPECS[type].ct;
+        if (testUsed > rg.ct) {
+            showToast('⚠ 剩餘克拉數不足以切割更多！');
+            return;
+        }
+        state.cutPlan[type] = nextVal;
+        renderCutterPanel();
+    }
+
+    function executeGemCut() {
+        const idx = state.rawGems.findIndex(i => i.uid === state.selectedRawGemUid);
+        if (idx === -1) return;
+        const rg = state.rawGems[idx];
+        const used = getCutPlanUsedCt();
+        if (used <= 0 || used > rg.ct) return;
+
+        ['main', 'side', 'small'].forEach(type => {
+            for (let i = 0; i < state.cutPlan[type]; i++) {
+                state.cutGems.push({
+                    uid: state.nextUid++,
+                    gemId: rg.gemId,
+                    sourceUid: rg.uid,
+                    cutType: type,
+                    ct: CUT_SPECS[type].ct
+                });
+            }
+        });
+
+        rg.ct = Math.round((rg.ct - used) * 10) / 10;
+        if (rg.ct < 1) {
+            state.rawGems.splice(idx, 1);
+            state.selectedRawGemUid = state.rawGems[0]?.uid || null;
+        }
+        state.cutPlan = { main: 0, side: 0, small: 0 };
+        playSound('cut');
+        updateHeaderUI();
+        showToast(`✨ 切割完成！未分配克拉已留存於原石庫存`);
+        renderGemView();
+    }
+
+    function renderCutGemsList() {
+        document.getElementById('cut-gem-count').textContent = state.cutGems.length;
+        const el = document.getElementById('cut-gems-list');
+        if (state.cutGems.length === 0) {
+            el.innerHTML = `<div class="col-span-2 text-xs text-stone-400 p-2 text-center">請先從左側原石進行切割分配。</div>`;
+            return;
+        }
+        el.innerHTML = state.cutGems.map(cg => {
+            const g = getGem(cg.gemId);
+            const sp = CUT_SPECS[cg.cutType];
+            return `<button onclick="socketGem(${cg.uid})" class="p-2 rounded-2xl bg-stone-900/80 border border-white/15 hover:border-amber-300 flex flex-col items-center text-center transition-all">
+                <div class="w-10 h-10">${createGemSVG(g)}</div>
+                <div class="text-[11px] font-bold text-white leading-tight">${g.name}</div>
+                <div class="text-[10px] font-bold" style="color:${sp.color}">${sp.label} (${sp.ct}ct)</div>
+            </button>`;
+        }).join('');
+    }
+
+    function renderInlayPanel() {
+        const badge = document.getElementById('inlay-bp-badge');
+        const sub = document.getElementById('inlay-sub-info');
+        const prev = document.getElementById('inlay-preview-svg');
+        const grid = document.getElementById('inlay-slots-grid');
+        const finishBtn = document.getElementById('btn-finish-work');
+        const bonusEl = document.getElementById('same-origin-bonus');
+
+        if (!state.activeBlank) {
+            badge.textContent = '尚未鍛造胚體';
+            sub.textContent = '請先前往「鍛造 (3)」完成一個產品胚體後再來鑲嵌。';
+            prev.innerHTML = `<span class="text-5xl opacity-30">⚒️</span>`;
+            grid.innerHTML = '';
+            finishBtn.disabled = true;
+            bonusEl.textContent = '';
+            return;
+        }
+
+        const bp = getBlueprint(state.activeBlank.bpId);
+        const m = getMetal(state.activeBlank.metalId);
+        badge.textContent = `${m.name}・${bp.name} (品質 ${state.activeBlank.blankQ}%)`;
+        sub.textContent = '點選下方槽位後，從中間「已切出寶石」點擊鑲嵌';
+        const firstSocketed = state.activeBlank.slotGems.find(Boolean);
+        prev.innerHTML = createCraftSVG(bp.id, m.id, firstSocketed ? getGem(firstSocketed.gemId) : null);
+
+        grid.innerHTML = bp.slots.map((slotType, i) => {
+            const sp = CUT_SPECS[slotType];
+            const gemObj = state.activeBlank.slotGems[i];
+            const active = i === state.selectedSlotIdx;
+            if (gemObj) {
+                const g = getGem(gemObj.gemId);
+                return `<button onclick="state.selectedSlotIdx=${i};renderInlayPanel()" class="p-2 rounded-2xl border border-amber-400/50 bg-stone-900/80 flex flex-col items-center ${active ? 'slot-active' : ''}">
+                    <div class="w-9 h-9">${createGemSVG(g)}</div>
+                    <span class="text-[10px] font-bold text-white">${g.name}</span>
+                </button>`;
+            }
+            return `<button onclick="state.selectedSlotIdx=${i};renderInlayPanel()" class="p-2.5 rounded-2xl border border-dashed border-stone-500 bg-stone-900/40 flex flex-col items-center justify-center ${active ? 'slot-active' : ''}">
+                <span class="text-xs font-bold" style="color:${sp.color}">${sp.label}槽</span>
+                <span class="text-[10px] text-stone-400">待鑲嵌</span>
+            </button>`;
+        }).join('');
+
+        // 檢查是否同源套裝
+        const filled = state.activeBlank.slotGems.filter(Boolean);
+        const sameOrigin = filled.length >= 2 && filled.every(g => g.sourceUid === filled[0].sourceUid);
+        bonusEl.textContent = sameOrigin ? '✨ 同源寶石套裝加成 +25%！' : '';
+        finishBtn.disabled = false;
+    }
+
+    function socketGem(cutUid) {
+        if (!state.activeBlank) { showToast('請先在「鍛造」製作一個產品胚體！'); return; }
+        const idx = state.cutGems.findIndex(c => c.uid === cutUid);
+        if (idx === -1) return;
+        const cg = state.cutGems[idx];
+
+        // 如果原本有鑲嵌寶石先退回
+        const prev = state.activeBlank.slotGems[state.selectedSlotIdx];
+        if (prev) state.cutGems.push(prev);
+
+        state.cutGems.splice(idx, 1);
+        state.activeBlank.slotGems[state.selectedSlotIdx] = cg;
+        playSound('cut');
+
+        // 自動跳到下一個空槽
+        const nextEmpty = state.activeBlank.slotGems.findIndex(x => !x);
+        if (nextEmpty !== -1) state.selectedSlotIdx = nextEmpty;
+
+        updateHeaderUI();
+        renderGemView();
+    }
+
+    function clearActiveSlot() {
+        if (!state.activeBlank) return;
+        const prev = state.activeBlank.slotGems[state.selectedSlotIdx];
+        if (prev) {
+            state.cutGems.push(prev);
+            state.activeBlank.slotGems[state.selectedSlotIdx] = null;
+            renderGemView();
+        }
+    }
+
+    function finishArtwork() {
+        if (!state.activeBlank) return;
+        const ab = state.activeBlank;
+        const bp = getBlueprint(ab.bpId);
+        const m = getMetal(ab.metalId);
+        const filled = ab.slotGems.filter(Boolean);
+        const fillRatio = filled.length / bp.slots.length;
+        const sameOrigin = filled.length >= 2 && filled.every(g => g.sourceUid === filled[0].sourceUid);
+
+        let gemValue = 0;
+        filled.forEach(cg => {
+            const g = getGem(cg.gemId);
+            gemValue += g.valuePerCt * cg.ct * CUT_SPECS[cg.cutType].mult;
+        });
+        gemValue *= (1 + (state.upgrades.cutter - 1) * 0.15);
+
+        const totalScore = Math.round(ab.blankQ * 0.55 + fillRatio * 35 + (sameOrigin ? 15 : 0));
+        const grade = totalScore >= 96 ? 'SS' : totalScore >= 86 ? 'S' : totalScore >= 72 ? 'A' : totalScore >= 56 ? 'B' : 'C';
+        const gradeMult = { SS: 2.0, S: 1.6, A: 1.3, B: 1.1, C: 0.9 }[grade];
+        const price = Math.round((m.baseVal + gemValue) * bp.baseMult * gradeMult * (sameOrigin ? 1.25 : 1));
+        const mainGem = filled[0] ? getGem(filled[0].gemId) : null;
+        const title = `${mainGem ? mainGem.name : m.name}${bp.name}`;
+
+        state.pendingArtwork = { bpId: bp.id, metalId: m.id, primaryGem: mainGem, title, grade, price };
+        document.getElementById('result-grade').textContent = grade;
+        document.getElementById('result-title').textContent = title;
+        document.getElementById('result-svg').innerHTML = createCraftSVG(bp.id, m.id, mainGem);
+        document.getElementById('result-price').textContent = price;
+        document.getElementById('result-stats').innerHTML = `
+            <div>• 胚體品質：<strong>${ab.blankQ}%</strong> (火候 ${ab.tempQ}% / 鍛打 ${ab.anvilQ}%)</div>
+            <div>• 鑲嵌完成度：<strong>${filled.length} / ${bp.slots.length}</strong> 槽</div>
+            <div>• 同源套裝加成：<strong>${sameOrigin ? '已觸發 (+25%)' : '無'}</strong></div>
+        `;
+        document.getElementById('result-modal').classList.remove('hidden');
+        playSound('find');
+    }
+
+    function keepArtwork() {
+        if (state.pendingArtwork) {
+            state.gallery.unshift(state.pendingArtwork);
+            state.pendingArtwork = null;
+            state.activeBlank = null;
+            showToast('🏛️ 作品已收入收藏架！');
+        }
+        closeModal('result-modal');
+        renderGemView();
+    }
+
+    function sellArtwork() {
+        if (state.pendingArtwork) {
+            state.coins += state.pendingArtwork.price;
+            playSound('coin');
+            showToast(`💰 出售成功，獲得 ${state.pendingArtwork.price} 金幣！`);
+            state.pendingArtwork = null;
+            state.activeBlank = null;
+            updateHeaderUI();
+        }
+        closeModal('result-modal');
+        renderGemView();
+    }
+
+    // =========================================================================
+    //  啟動所有動畫迴圈
+    // =========================================================================
+    window.addEventListener('load', () => {
+        // 若網址帶有 ?room=房號，自動填入開場房號輸入框
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        if (roomParam) {
+            const roomInput = document.getElementById('mp-room-input');
+            if (roomInput) roomInput.value = roomParam.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+        }
+        updateHeaderUI();
+        initThreeMine();
+        animateWashFx();
+        animateForgeCanvases();
+    });
+    </script>
+</body>
+</html>
