@@ -1,396 +1,332 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Yii 的網頁程式設計作品集 | 神社鳥居風入口網站</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Zen Old Mincho & Noto Serif TC for authentic Japanese calligraphy typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700;900&family=Shippori+Mincho:wght@500;700;800&family=Zen+Old+Mincho:wght@500;700;900&display=swap" rel="stylesheet">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        torii: {
-                            red: '#C73E3A',      // 傳統鳥居朱紅
-                            vermilion: '#E8524D',// 鮮明朱紅
-                            dark: '#8C2522',     // 深暗紅
-                        },
-                        shrine: {
-                            black: '#1A1818',    // 漆黑
-                            charcoal: '#2D2A2A', // 墨灰
-                            paper: '#FDFBF7',    // 和紙原色
-                            gold: '#D4AF37',     // 金箔
-                            goldLight: '#F3E5AB',// 淺金
-                            wood: '#8B5A2B',     // 繪馬木色
-                        }
-                    },
-                    fontFamily: {
-                        mincho: ['"Shippori Mincho"', '"Zen Old Mincho"', '"Noto Serif TC"', 'serif'],
-                    },
-                    animation: {
-                        'pulse-gold': 'pulseGold 3s infinite',
-                        'petal-fall': 'fall 10s linear infinite',
-                        'float-soft': 'floatSoft 4s ease-in-out infinite',
-                    },
-                    keyframes: {
-                        pulseGold: {
-                            '0%, 100%': { boxShadow: '0 0 15px rgba(212, 175, 55, 0.4)', borderColor: '#D4AF37' },
-                            '50%': { boxShadow: '0 0 25px rgba(232, 82, 77, 0.7)', borderColor: '#E8524D' },
-                        },
-                        fall: {
-                            '0%': { transform: 'translateY(-10vh) rotate(0deg)', opacity: '0.8' },
-                            '100%': { transform: 'translateY(105vh) rotate(360deg)', opacity: '0.1' },
-                        },
-                        floatSoft: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-6px)' },
-                        }
-                    }
-                }
-            }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yii 的網頁程式設計作品集 | 神社鳥居風入口網站</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700;900&family=Shippori+Mincho:wght@500;700;800&family=Zen+Old+Mincho:wght@500;700;900&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        torii: {
+          red: '#C73E3A',
+          vermilion: '#E8524D',
+          dark: '#8C2522'
+        },
+        shrine: {
+          black: '#1A1818',
+          charcoal: '#2D2A2A',
+          paper: '#FDFBF7',
+          gold: '#D4AF37',
+          goldLight: '#F3E5AB',
+          wood: '#8B5A2B'
         }
-    </script>
-    
-    <style>
-        /* 和紙質感背景與青海波紋樣式 */
-        body {
-            font-family: 'Shippori Mincho', 'Noto Serif TC', serif;
-            background-color: #FDFBF7;
-            background-image: 
-                radial-gradient(#C73E3A 0.5px, transparent 0.5px),
-                linear-gradient(to bottom, rgba(253, 251, 247, 0.85), rgba(247, 241, 230, 0.95));
-            background-size: 24px 24px, 100% 100%;
-            min-height: 100vh;
+      },
+      fontFamily: {
+        mincho: ['"Shippori Mincho"', '"Zen Old Mincho"', '"Noto Serif TC"', 'serif']
+      },
+      animation: {
+        'pulse-gold': 'pulseGold 3s infinite',
+        'petal-fall': 'fall 10s linear infinite',
+        'float-soft': 'floatSoft 4s ease-in-out infinite'
+      },
+      keyframes: {
+        pulseGold: {
+          '0%, 100%': { boxShadow: '0 0 15px rgba(212, 175, 55, 0.4)', borderColor: '#E8524D' },
+          '50%': { boxShadow: '0 0 25px rgba(232, 82, 77, 0.7)', borderColor: '#D4AF37' }
+        },
+        fall: {
+          '0%': { transform: 'translateY(-10vh) rotate(0deg)', opacity: '0.8' },
+          '100%': { transform: 'translateY(105vh) rotate(360deg)', opacity: '0.1' }
+        },
+        floatSoft: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-6px)' }
         }
-
-        /* 和紙微紋理疊加 */
-        .washi-texture {
-            background-color: #ffffff;
-            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.86 0 7-3.14 7-7s-3.14-7-7-7-7 3.14-7 7 3.14 7 7 7zm48 25c3.86 0 7-3.14 7-7s-3.14-7-7-7-7 3.14-7 7 3.14 7 7 7zm-43-7c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm63 31c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3z' fill='%20c73e3a' fill-opacity='0.03' fill-rule='evenodd'/%3E%3C/svg%3E");
-        }
-
-        /* 鳥居柱體光效與漸層 */
-        .torii-beam {
-            background: linear-gradient(180deg, #E8524D 0%, #C73E3A 70%, #8C2522 100%);
-            box-shadow: 0 4px 12px rgba(26, 24, 24, 0.3);
-        }
-
-        /* 金屬漆器/金色掃光 (Golden Shimmer) */
-        .gold-shimmer {
-            position: relative;
-            overflow: hidden;
-        }
-        .gold-shimmer::after {
-            content: '';
-            position: absolute;
-            top: -50%;
-            left: -70%;
-            width: 200%;
-            height: 200%;
-            background: linear-gradient(
-                60deg,
-                transparent 35%,
-                rgba(212, 175, 55, 0.35) 50%,
-                transparent 65%
-            );
-            transition: transform 0.8s ease;
-            transform: translateX(-100%);
-        }
-        .gold-shimmer:hover::after {
-            transform: translateX(100%);
-        }
-
-        /* 飄落櫻花瓣 */
-        .sakura-petal {
-            position: fixed;
-            background: linear-gradient(135deg, #E8524D 0%, #ffb8cb 100%);
-            border-radius: 12px 0 12px 0;
-            pointer-events: none;
-            z-index: 1;
-            opacity: 0.6;
-        }
-
-        /* 繪馬木牌吊飾效果 */
-        .ema-border {
-            border-image: linear-gradient(to bottom right, #D4AF37, #8C2522) 1;
-        }
-    </style>
+      }
+    }
+  }
+}
+</script>
+<style>
+body {
+  font-family: 'Shippori Mincho', 'Noto Serif TC', serif;
+  background-color: #FDFBF7;
+  background-image:
+    radial-gradient(#C73E3A 0.5px, transparent 0.5px),
+    linear-gradient(to bottom, rgba(253, 251, 247, 0.85), rgba(247, 241, 230, 0.95));
+  background-size: 24px 24px, 100% 100%;
+  min-height: 100vh;
+}
+.washi-texture {
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.86 0 7-3.14 7-7s-3.14-7-7-7-7 3.14-7 7 3.14 7 7 7zm48 25c3.86 0 7-3.14 7-7s-3.14-7-7-7-7 3.14-7 7 3.14 7 7 7zm-43-7c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm63 31c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3z' fill='%23c73e3a' fill-opacity='0.03' fill-rule='evenodd'/%3E%3C/svg%3E");
+}
+.torii-beam {
+  background: linear-gradient(180deg, #E8524D 0%, #C73E3A 70%, #8C2522 100%);
+  box-shadow: 0 4px 12px rgba(26, 24, 24, 0.3);
+}
+.gold-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.gold-shimmer::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -70%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(60deg, transparent 35%, rgba(212, 175, 55, 0.35) 50%, transparent 65%);
+  transition: transform 0.8s ease;
+  transform: translateX(-100%);
+}
+.gold-shimmer:hover::after {
+  transform: translateX(100%);
+}
+.sakura-petal {
+  position: fixed;
+  background: linear-gradient(135deg, #E8524D 0%, #ffb8cb 100%);
+  border-radius: 12px 0 12px 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.6;
+}
+</style>
 </head>
 <body class="text-shrine-black relative overflow-x-hidden selection:bg-torii-red selection:text-white font-mincho">
+<div id="sakura-container" class="fixed inset-0 pointer-events-none z-0"></div>
 
-    <!-- 飄落花瓣背景裝飾 -->
-    <div id="sakura-container" class="fixed inset-0 pointer-events-none z-0"></div>
-
-    <!-- 主要內容區塊 -->
-    <main class="relative z-10 max-w-6xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-        
-        <!-- ================= 畫面正中央：日式鳥居與個人大頭貼 ================= -->
-        <header class="flex flex-col items-center text-center mb-14 relative">
-            
-            <!-- SVG/CSS 傳統日式鳥居 (Torii Gate) 繪製 -->
-            <div class="w-full max-w-md sm:max-w-lg mb-4 relative flex flex-col items-center">
-                
-                <!-- 鳥居最上方笠木 (Kasagi) -->
-                <div class="w-full h-4 sm:h-5 torii-beam rounded-t-md relative flex items-center justify-center shadow-md">
-                    <div class="absolute -top-1 w-11/12 h-1.5 bg-shrine-black rounded-sm"></div>
-                    <!-- 中央黑色匾額 / 銘牌 -->
-                    <div class="absolute top-2 bg-shrine-black text-shrine-gold border border-shrine-gold text-[10px] sm:text-xs font-extrabold px-3 py-0.5 rounded shadow-lg tracking-widest uppercase">
-                        奉納 ‧ 網頁參道
-                    </div>
-                </div>
-
-                <!-- 鳥居貫 (Nuki) 橫樑 -->
-                <div class="w-4/5 h-2.5 sm:h-3 torii-beam mt-5 rounded-sm relative shadow-sm border-t border-red-300/30"></div>
-
-                <!-- 鳥居雙柱 (Hashira) 框架，居中包覆個人頭像 -->
-                <div class="w-full flex justify-between px-6 sm:px-12 -mt-2 relative z-0">
-                    <!-- 左柱 -->
-                    <div class="w-4 sm:w-5 h-44 sm:h-52 torii-beam rounded-b-sm border-b-8 border-shrine-black shadow-lg"></div>
-                    
-                    <!-- 中央個人資料（頭像 + 名字） -->
-                    <div class="flex flex-col items-center justify-center -mt-2 px-2 z-10">
-                        
-                        <!-- 頭像容器：注連繩與金飾光暈效果 -->
-                        <div class="relative group mb-3">
-                            <!-- 背景神聖光輝 -->
-                            <div class="absolute -inset-2 rounded-full bg-gradient-to-r from-torii-red via-shrine-gold to-torii-vermilion opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-gold"></div>
-                            
-                            <!-- 頭像框：日式注連繩繩紋感邊框 -->
-                            <div class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full p-1.5 bg-shrine-black ring-4 ring-shrine-gold shadow-2xl overflow-hidden flex items-center justify-center">
-                                <!-- 大頭貼照片 -->
-                                <img src="https://i.postimg.cc/pL5bY99V/IMG-20261004-153828.jpg" alt="Yii 的個人大頭貼" class="w-full h-full object-cover object-center rounded-full transition transform duration-700 group-hover:scale-110">
-                            </div>
-
-                            <!-- 日式徽章結 / 稱號 Tag -->
-                            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-torii-red text-shrine-paper border-2 border-shrine-gold text-xs font-bold px-3 py-0.5 rounded-full shadow-md whitespace-nowrap flex items-center gap-1">
-                                <span>⛩</span> 網頁修業生
-                            </div>
-                        </div>
-
-                        <!-- 個人姓名與主題稱呼 -->
-                        <h1 class="text-2xl sm:text-3xl font-black text-shrine-black tracking-widest mt-2 flex items-center gap-2">
-                            <span class="text-torii-red">【</span> Yii <span class="text-torii-red">】</span>
-                        </h1>
-                        <p class="text-xs sm:text-sm text-torii-dark font-bold mt-1 tracking-wider">
-                            網頁程式設計作品集 ‧ 16 關試煉參道
-                        </p>
-                    </div>
-
-                    <!-- 右柱 -->
-                    <div class="w-4 sm:w-5 h-44 sm:h-52 torii-beam rounded-b-sm border-b-8 border-shrine-black shadow-lg"></div>
-                </div>
-
-                <!-- 鳥居底座 (Kamebara) 踏石 -->
-                <div class="w-full flex justify-between px-4 sm:px-9 -mt-1 z-10">
-                    <div class="w-8 sm:w-11 h-3 bg-shrine-black rounded-t-sm shadow"></div>
-                    <div class="w-8 sm:w-11 h-3 bg-shrine-black rounded-t-sm shadow"></div>
-                </div>
+<main class="relative z-10 max-w-6xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+  <!-- 鳥居與個人頭像 -->
+  <header class="flex flex-col items-center text-center mb-14 relative">
+    <div class="w-full max-w-md sm:max-w-lg mb-4 relative flex flex-col items-center">
+      <div class="w-full h-4 sm:h-5 torii-beam rounded-t-md relative flex items-center justify-center shadow-md">
+        <div class="absolute -top-1 w-11/12 h-1.5 bg-shrine-black rounded-sm"></div>
+        <div class="absolute top-2 bg-shrine-black text-shrine-gold border border-shrine-gold text-[10px] sm:text-xs font-extrabold px-3 py-0.5 rounded shadow-lg tracking-widest uppercase">
+          奉納・網頁參道
+        </div>
+      </div>
+      <div class="w-4/5 h-2.5 sm:h-3 torii-beam mt-5 rounded-sm relative shadow-sm border-t border-red-300/30"></div>
+      <div class="w-full flex justify-between px-6 sm:px-12 -mt-2 relative z-0">
+        <div class="w-4 sm:w-5 h-44 sm:h-52 torii-beam rounded-b-sm border-b-8 border-shrine-black shadow-lg"></div>
+        <div class="flex flex-col items-center justify-center -mt-2 px-2 z-10">
+          <div class="relative group mb-3">
+            <div class="absolute -inset-2 rounded-full bg-gradient-to-r from-torii-red via-shrine-gold to-torii-vermilion opacity-75 blur-md group-hover:opacity-100 transition duration-500 animate-pulse-gold"></div>
+            <div class="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full p-1.5 bg-shrine-black ring-4 ring-shrine-gold shadow-2xl overflow-hidden flex items-center justify-center">
+              <img src="https://i.postimg.cc/pL5bY99V/IMG-20261004-153828.jpg" alt="Yii 的個人大頭貼" class="w-full h-full object-cover object-center rounded-full transition transform duration-700 group-hover:scale-110">
             </div>
-
-            <!-- 神通修業進度條 (Progress Bar - 全數解鎖 100%) -->
-            <div class="w-full max-w-xs sm:max-w-md mt-4 washi-texture p-3.5 rounded-xl border-2 border-shrine-gold/60 shadow-md">
-                <div class="flex justify-between items-center text-xs font-extrabold text-shrine-black mb-1.5 tracking-wider">
-                    <span class="flex items-center gap-1"><span class="text-torii-red">🌸</span> 試煉達成進度</span>
-                    <span class="text-torii-red bg-torii-red/10 border border-torii-red/30 px-2 py-0.5 rounded-full">16 / 16 關卡已全數解鎖</span>
-                </div>
-                <!-- 進度條 (16/16 = 100%) -->
-                <div class="w-full bg-shrine-paper rounded-full h-3.5 overflow-hidden p-0.5 border border-shrine-gold/80 shadow-inner">
-                    <div class="bg-gradient-to-r from-torii-red via-torii-vermilion to-shrine-gold h-full rounded-full transition-all duration-1000 shadow-sm" style="width: 100%;"></div>
-                </div>
+            <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-torii-red text-shrine-paper border-2 border-shrine-gold text-xs font-bold px-3 py-0.5 rounded-full shadow-md whitespace-nowrap flex items-center gap-1">
+              <span>⛩️</span> 網頁修業生
             </div>
-        </header>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black text-shrine-black tracking-widest mt-2 flex items-center gap-2">
+            <span class="text-torii-red">【</span> Yii <span class="text-torii-red">】</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-torii-dark font-bold mt-1 tracking-wider">
+            網頁程式設計作品集・16關試煉參道
+          </p>
+        </div>
+        <div class="w-4 sm:w-5 h-44 sm:h-52 torii-beam rounded-b-sm border-b-8 border-shrine-black shadow-lg"></div>
+      </div>
+      <div class="w-full flex justify-between px-4 sm:px-9 -mt-1 z-10">
+        <div class="w-8 sm:w-11 h-3 bg-shrine-black rounded-t-sm shadow"></div>
+        <div class="w-8 sm:w-11 h-3 bg-shrine-black rounded-t-sm shadow"></div>
+      </div>
+    </div>
 
-        <!-- ================= 16 個關卡按鈕 / 神社繪馬卡片網格（全數開啟） ================= -->
-        <section id="cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+    <div class="w-full max-w-xs sm:max-w-md mt-4 washi-texture p-3.5 rounded-xl border-2 border-shrine-gold/60 shadow-md">
+      <div class="flex justify-between items-center text-xs font-extrabold text-shrine-black mb-1.5 tracking-wider">
+        <span class="flex items-center gap-1"><span class="text-torii-red">✦</span> 試煉達成進度</span>
+        <span class="text-torii-red bg-torii-red/10 border border-torii-red/30 px-2 py-0.5 rounded-full">16/16關卡已全數解鎖</span>
+      </div>
+      <div class="w-full bg-shrine-paper rounded-full h-3.5 overflow-hidden p-0.5 border border-shrine-gold/80 shadow-inner">
+        <div class="bg-gradient-to-r from-torii-red via-torii-vermilion to-shrine-gold h-full rounded-full transition-all duration-1000 shadow-sm" style="width: 100%;"></div>
+      </div>
+    </div>
+  </header>
 
-            <!-- ================= 按鈕 1: 已解鎖 (w1/index.html) ================= -->
-            <a href="w1/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
-                <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">
-                    <span>✨</span> 第一關 ‧ 開啟
-                </div>
-                <div>
-                    <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">
-                        📇
-                    </div>
-                    <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 01</span>
-                    <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">
-                        Week 1 - 數位名片
-                    </h3>
-                    <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">
-                        第一關 ‧ 參道開闢：展示個人風采與響應式名片設計。
-                    </p>
-                </div>
-                <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
-                    <span>前往試煉參道</span>
-                    <span class="group-hover:translate-x-1.5 transition-transform text-sm">⛩️ ➔</span>
-                </div>
-            </a>
+  <!-- 16 個關卡卡片網格 -->
+  <section id="cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+    <a href="w1/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
+      <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">第一關・開啟</div>
+      <div>
+        <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">🪪</div>
+        <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 01</span>
+        <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">Week 1 - 數位名片</h3>
+        <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">第一關・參道開闢：展示個人風采與響應式名片設計。</p>
+      </div>
+      <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
+        <span>前往試煉參道</span><span class="group-hover:translate-x-1.5 transition-transform text-sm">→</span>
+      </div>
+    </a>
 
-            <!-- ================= 按鈕 2: 已解鎖 (w2/index.html) ================= -->
-            <a href="w2/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
-                <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">
-                    <span>✨</span> 第二關 ‧ 開啟
-                </div>
-                <div>
-                    <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">
-                        🍱
-                    </div>
-                    <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 02</span>
-                    <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">
-                        Week 2 - 今天吃甚麼?
-                    </h3>
-                    <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">
-                        第二關 ‧ 美食神籤：解決抉擇困難症的御神籤抽籤工具。
-                    </p>
-                </div>
-                <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
-                    <span>前往試煉參道</span>
-                    <span class="group-hover:translate-x-1.5 transition-transform text-sm">⛩️ ➔</span>
-                </div>
-            </a>
+    <a href="w2/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
+      <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">第二關・開啟</div>
+      <div>
+        <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">🍜</div>
+        <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 02</span>
+        <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">Week 2 - 今天吃甚麼？</h3>
+        <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">第二關・美食神籤：解決抉擇困難症的御神籤抽籤工具。</p>
+      </div>
+      <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
+        <span>前往試煉參道</span><span class="group-hover:translate-x-1.5 transition-transform text-sm">→</span>
+      </div>
+    </a>
 
-            <!-- ================= 按鈕 3: 已解鎖 (w3/index.html) ================= -->
-            <a href="w3/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
-                <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">
-                    <span>✨</span> 第三關 ‧ 開啟
-                </div>
-                <div>
-                    <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">
-                        🖼️
-                    </div>
-                    <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 03</span>
-                    <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">
-                        Week 3 - 迷因產生器
-                    </h3>
-                    <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">
-                        第三關 ‧ 繪卷創作：發揮幽默與創意製作個人化迷因圖像。
-                    </p>
-                </div>
-                <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
-                    <span>前往試煉參道</span>
-                    <span class="group-hover:translate-x-1.5 transition-transform text-sm">⛩️ ➔</span>
-                </div>
-            </a>
+    <a href="w3/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
+      <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">第三關・開啟</div>
+      <div>
+        <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">🤣</div>
+        <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 03</span>
+        <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">Week 3 - 迷因產生器</h3>
+        <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">第三關・繪卷創作：發揮幽默與創意製作個人化迷因圖像。</p>
+      </div>
+      <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
+        <span>前往試煉參道</span><span class="group-hover:translate-x-1.5 transition-transform text-sm">→</span>
+      </div>
+    </a>
 
-            <!-- ================= 按鈕 4: 已解鎖 (w4/index.html) ================= -->
-            <a href="w4/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
-                <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">
-                    <span>✨</span> 第四關 ‧ 開啟
-                </div>
-                <div>
-                    <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">
-                        🤫
-                    </div>
-                    <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 04</span>
-                    <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">
-                        Week 4 - 悄悄話
-                    </h3>
-                    <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">
-                        第四關 ‧ 密語傳遞：傳遞心中隱密訊息與對話體驗。
-                    </p>
-                </div>
-                <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
-                    <span>前往試煉參道</span>
-                    <span class="group-hover:translate-x-1.5 transition-transform text-sm">⛩️ ➔</span>
-                </div>
-            </a>
+    <a href="w4/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
+      <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">第四關・開啟</div>
+      <div>
+        <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">💌</div>
+        <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week 04</span>
+        <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">Week 4 - 悄悄話</h3>
+        <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">第四關・密語傳遞：傳遞心中隱密訊息與對話體驗。</p>
+      </div>
+      <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
+        <span>前往試煉參道</span><span class="group-hover:translate-x-1.5 transition-transform text-sm">→</span>
+      </div>
+    </a>
 
-            <!-- ================= 動態生成第 5 ~ 16 關已解鎖卡片 ================= -->
-            <div id="remaining-unlocked-cards" class="contents"></div>
+    <div id="remaining-unlocked-cards" class="contents"></div>
+  </section>
 
-        </section>
+  <footer class="mt-16 text-center text-xs text-shrine-charcoal/70 py-6 border-t border-shrine-gold/30 flex flex-col items-center gap-1">
+    <p class="font-extrabold tracking-widest text-torii-dark">Yii 的網頁修業參道・謹製 ⛩️</p>
+    <p>© 2026 Yii Web Development Shrine Portfolio. All Rights Reserved.</p>
+  </footer>
+</main>
 
-        <!-- 頁尾結尾 -->
-        <footer class="mt-16 text-center text-xs text-shrine-charcoal/70 py-6 border-t border-shrine-gold/30 flex flex-col items-center gap-1">
-            <p class="font-extrabold tracking-widest text-torii-dark">⛩️ Yii 的網頁修業參道 ‧ 謹製 ⛩️</p>
-            <p>© 2026 Yii Web Development Shrine Portfolio. All Rights Reserved.</p>
-        </footer>
-    </main>
+<!-- 【方案二專用】單一檔案內嵌第八關全螢幕容器（若使用資料夾 w8/index.html 可忽略此區塊） -->
+<div id="w8-modal" class="hidden fixed inset-0 z-50 bg-black flex flex-col">
+  <div class="flex items-center justify-between px-4 py-2 bg-stone-900 border-b border-amber-500/40 text-amber-200 text-xs">
+    <span class="font-bold">第八關・洞窟礦語 3.0：多人探險與匠心鍛造</span>
+    <button onclick="closeWeek8()" class="px-3 py-1 rounded-lg bg-torii-red hover:bg-torii-vermilion text-white font-bold">
+      ← 返回神社參道
+    </button>
+  </div>
+  <iframe id="w8-iframe" class="flex-1 w-full h-full border-0" allow="pointer-lock"></iframe>
+</div>
 
-    <script>
-        // 1. 動態生成第 5 ~ 16 關的已解鎖卡片
-        const remainingContainer = document.getElementById('remaining-unlocked-cards');
-        const chineseNums = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六'];
-        const weekIcons = {
-            5: '🔮', 6: '📸', 7: '🗺️', 8: '📜',
-            9: '🍵', 10: '🎏', 11: '🦊', 12: '🎋',
-            13: '⚔️', 14: '🎴', 15: '🏯', 16: '👑'
-        };
-        const weekTitles = {
-            5: '雲端心電感應',
-            6: '拍照二選一',
-            7: '地圖探險趣'
-        };
-        const weekSubtitles = {
-            5: '第五關 ‧ 雲端感應：跨越時空的即時心電感應與雲端同步體驗。',
-            6: '第六關 ‧ 寫真抉擇：鏡頭捕捉瞬間，在兩張影像間做出心之所向的選擇。',
-            7: '第七關 ‧ 秘境尋蹤：展開地圖冒險旅程，發掘隱藏在各地的驚喜與足跡。'
-        };
+<script>
+const remainingContainer = document.getElementById('remaining-unlocked-cards');
+const chineseNums = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六'];
 
-        for (let i = 5; i <= 16; i++) {
-            const numText = i < 10 ? `0${i}` : `${i}`;
-            const zhNum = chineseNums[i] || i;
-            const icon = weekIcons[i] || '⛩️';
-            const title = weekTitles[i] || '試煉作品';
-            const subtitle = weekSubtitles[i] || (i === 16 ? '最終試煉 ‧ 圓滿：集大成網頁實作成果展示。' : `第${zhNum}關 ‧ 試煉開啟：探索第 ${i} 週網頁程式設計實作成果。`);
+const weekIcons = {
+  5: '🔮', 6: '📸', 7: '🗺️', 8: '⛏️',
+  9: '🎨', 10: '🧩', 11: '🎵', 12: '⚡',
+  13: '🌟', 14: '📜', 15: '🏮', 16: '🏆'
+};
 
-            const cardHTML = `
-                <a href="w${i}/index.html" class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
-                    <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">
-                        <span>✨</span> 第${zhNum}關 ‧ 開啟
-                    </div>
-                    <div>
-                        <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">
-                            ${icon}
-                        </div>
-                        <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week ${numText}</span>
-                        <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">
-                            Week ${i} - ${title}
-                        </h3>
-                        <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">
-                            ${subtitle}
-                        </p>
-                    </div>
-                    <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
-                        <span>前往試煉參道</span>
-                        <span class="group-hover:translate-x-1.5 transition-transform text-sm">⛩️ ➔</span>
-                    </div>
-                </a>
-            `;
-            remainingContainer.insertAdjacentHTML('beforeend', cardHTML);
-        }
+const weekTitles = {
+  5: '雲端心電感應',
+  6: '拍照二選一',
+  7: '地圖探險趣',
+  8: '洞窟礦語 3.0'
+};
 
-        // 2. 生成神社櫻花飄落背景動畫
-        function createSakuraPetals() {
-            const container = document.getElementById('sakura-container');
-            const petalCount = 14;
+const weekSubtitles = {
+  5: '第五關・雲端感應：跨越時空的即時心電感應與雲端同步體驗。',
+  6: '第六關・寫真抉擇：鏡頭捕捉瞬間，在兩張影像間做出心之所向的選擇。',
+  7: '第七關・秘境尋蹤：展開地圖冒險旅程，發掘隱藏在各地的驚喜與足跡。',
+  8: '第八關・礦脈試煉：3D 第一視角多人挖礦、清洗原石、手工鍛造與寶石切割鑲嵌。'
+};
 
-            for (let i = 0; i < petalCount; i++) {
-                const petal = document.createElement('div');
-                petal.className = 'sakura-petal animate-petal-fall';
-                
-                const size = Math.random() * 8 + 8;
-                const left = Math.random() * 100;
-                const duration = Math.random() * 6 + 8;
-                const delay = Math.random() * 8;
+for (let i = 5; i <= 16; i++) {
+  const numText = i < 10 ? `0${i}` : `${i}`;
+  const zhNum = chineseNums[i] || i;
+  const icon = weekIcons[i] || '✦';
+  const title = weekTitles[i] || '試煉作品';
+  const subtitle = weekSubtitles[i] || (i === 16
+    ? '最終試煉・圓滿：集大成網頁實作成果展示。'
+    : `第${zhNum}關・試煉開啟：探索第${i}週網頁程式設計實作成果。`);
 
-                petal.style.width = `${size}px`;
-                petal.style.height = `${size * 1.4}px`;
-                petal.style.left = `${left}vw`;
-                petal.style.animationDuration = `${duration}s`;
-                petal.style.animationDelay = `${delay}s`;
+  // 第八關：預設連向 w8/index.html（若改用方案二單一檔案，把 href 改成 href="#" onclick="openWeek8(event)"）
+  const linkAttrs = i === 8
+    ? `href="w8/index.html"`
+    : `href="w${i}/index.html"`;
 
-                container.appendChild(petal);
-            }
-        }
+  const cardHTML = `
+    <a ${linkAttrs} class="gold-shimmer group washi-texture bg-white border-2 border-shrine-gold rounded-2xl p-5 shadow-lg hover:shadow-2xl hover:border-torii-red hover:-translate-y-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden">
+      <div class="absolute top-0 right-0 bg-torii-red text-shrine-gold text-[10px] font-black px-3 py-1 rounded-bl-xl shadow-sm border-b border-l border-shrine-gold flex items-center gap-1">
+        <span>✦</span> 第${zhNum}關・開啟
+      </div>
+      <div>
+        <div class="w-12 h-12 rounded-xl bg-torii-red/10 border border-torii-red/30 text-torii-red flex items-center justify-center text-2xl font-bold mb-3 group-hover:bg-torii-red group-hover:text-shrine-gold transition duration-300 shadow-sm">
+          ${icon}
+        </div>
+        <span class="text-xs font-extrabold tracking-widest text-torii-dark uppercase">Week ${numText}</span>
+        <h3 class="text-lg font-black text-shrine-black group-hover:text-torii-red transition duration-200 mt-0.5">
+          Week ${i} - ${title}
+        </h3>
+        <p class="text-xs text-shrine-charcoal/80 font-medium mt-2 leading-relaxed">
+          ${subtitle}
+        </p>
+      </div>
+      <div class="mt-5 pt-3 border-t border-shrine-gold/30 flex items-center justify-between text-xs font-bold text-torii-red">
+        <span>前往試煉參道</span>
+        <span class="group-hover:translate-x-1.5 transition-transform text-sm">→</span>
+      </div>
+    </a>
+  `;
+  remainingContainer.insertAdjacentHTML('beforeend', cardHTML);
+}
 
-        window.addEventListener('DOMContentLoaded', createSakuraPetals);
-    </script>
+// 【方案二專用】單一檔案開啟 / 關閉第八關
+function openWeek8(e) {
+  e.preventDefault();
+  const tpl = document.getElementById('w8-game-template');
+  const iframe = document.getElementById('w8-iframe');
+  iframe.srcdoc = tpl.innerHTML;
+  document.getElementById('w8-modal').classList.remove('hidden');
+}
+
+function closeWeek8() {
+  document.getElementById('w8-modal').classList.add('hidden');
+  document.getElementById('w8-iframe').srcdoc = '';
+}
+
+function createSakuraPetals() {
+  const container = document.getElementById('sakura-container');
+  const petalCount = 14;
+  for (let i = 0; i < petalCount; i++) {
+    const petal = document.createElement('div');
+    petal.className = 'sakura-petal animate-petal-fall';
+    const size = Math.random() * 8 + 8;
+    const left = Math.random() * 100;
+    const duration = Math.random() * 6 + 8;
+    const delay = Math.random() * 8;
+    petal.style.width = `${size}px`;
+    petal.style.height = `${size * 1.4}px`;
+    petal.style.left = `${left}vw`;
+    petal.style.animationDuration = `${duration}s`;
+    petal.style.animationDelay = `${delay}s`;
+    container.appendChild(petal);
+  }
+}
+window.addEventListener('DOMContentLoaded', createSakuraPetals);
+</script>
+
+<!-- 【方案二專用】如果要合成「單一 HTML 檔」，把第二段完整的洞窟礦語 3.0 貼在這個 template 裡面 -->
+<template id="w8-game-template">
+  <!-- 在這裡貼上原本第 2 段完整的 <!DOCTYPE html> ... </html>（注意：<\/script> 若有巢狀需轉義） -->
+</template>
 </body>
 </html>
