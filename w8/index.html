@@ -880,6 +880,7 @@
     let playerPos = new THREE.Vector3(0, 1.5, 10);
     let playerVel = new THREE.Vector3(0, 0, 0);
     let onGround = true, isPointerDragging = false, lastDragX = 0, lastDragY = 0;
+    let lookTouchId = null;
     const keys = { w: false, a: false, s: false, d: false, shift: false };
     const touchMove = { f: false, b: false, l: false, r: false };
     const WORLD_LIMIT = 19.5;
@@ -1529,12 +1530,7 @@
         canvas.addEventListener('pointerdown', (e) => {
             if (state.zone !== 'mine') return;
             ensureAudio();
-            if (e.pointerType === 'touch') {
-                isPointerDragging = true;
-                lastDragX = e.clientX;
-                lastDragY = e.clientY;
-                return;
-            }
+            if (e.pointerType === 'touch') return;
             if (document.pointerLockElement !== canvas && e.pointerType === 'mouse') {
                 isPointerDragging = true;
                 lastDragX = e.clientX; lastDragY = e.clientY;
@@ -1545,33 +1541,35 @@
         window.addEventListener('pointerup', () => { isPointerDragging = false; });
 
         // 綁定手機虛擬方向鍵與動作鍵
-        document.querySelectorAll('#mobile-dpad [data-dir]').forEach(btn => {
-            const dir = btn.dataset.dir;
-            const start = (e) => { e.preventDefault(); touchMove[dir] = true; };
-            const end = (e) => { e.preventDefault(); touchMove[dir] = false; };
-            btn.addEventListener('touchstart', start, { passive: false });
-            btn.addEventListener('touchend', end, { passive: false });
-            btn.addEventListener('touchcancel', end, { passive: false });
-        });
-        const mJump = document.getElementById('btn-mobile-jump');
-        if (mJump) {
-            mJump.addEventListener('touchstart', (e) => { e.preventDefault(); tryJump(); }, { passive: false });
-        }
-        const mDig = document.getElementById('btn-mobile-dig');
-        if (mDig) {
-            mDig.addEventListener('touchstart', (e) => { e.preventDefault(); ensureAudio(); performMineHit(true); }, { passive: false });
-        }
-
-        // 手機觸控滑動旋轉視角
+        // 手機多點觸控獨立追蹤：避免左手按方向鍵時右手轉視角亂跑
+        canvas.addEventListener('touchstart', (e) => {
+            if (state.zone !== 'mine' || lookTouchId !== null) return;
+            ensureAudio();
+            const t = e.changedTouches[0];
+            if (t) {
+                lookTouchId = t.identifier;
+                lastDragX = t.clientX;
+                lastDragY = t.clientY;
+            }
+        }, { passive: true });
         canvas.addEventListener('touchmove', (e) => {
-            if (state.zone !== 'mine' || !isPointerDragging || e.touches.length === 0) return;
+            if (state.zone !== 'mine' || lookTouchId === null) return;
+            const t = Array.from(e.touches).find(pt => pt.identifier === lookTouchId);
+            if (!t) return;
             e.preventDefault();
-            const t = e.touches[0];
             targetYaw -= (t.clientX - lastDragX) * 0.0055;
             targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - (t.clientY - lastDragY) * 0.005));
             lastDragX = t.clientX;
             lastDragY = t.clientY;
         }, { passive: false });
+        const endLookTouch = (e) => {
+            if (lookTouchId === null) return;
+            if (Array.from(e.changedTouches).some(pt => pt.identifier === lookTouchId)) {
+                lookTouchId = null;
+            }
+        };
+        canvas.addEventListener('touchend', endLookTouch);
+        canvas.addEventListener('touchcancel', endLookTouch);
 
         animateMine();
     }
