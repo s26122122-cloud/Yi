@@ -1716,6 +1716,30 @@
         window.addEventListener('pointerup', () => { isPointerDragging = false; });
 
         // 綁定手機虛擬方向鍵與動作鍵
+        document.querySelectorAll('#mobile-dpad button[data-dir]').forEach(btn => {
+            const dir = btn.dataset.dir;
+            const start = (e) => { e.preventDefault(); ensureAudio(); touchMove[dir] = true; };
+            const end = (e) => { e.preventDefault(); touchMove[dir] = false; };
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('touchend', end, { passive: false });
+            btn.addEventListener('touchcancel', end, { passive: false });
+            btn.addEventListener('pointerdown', start);
+            btn.addEventListener('pointerup', end);
+            btn.addEventListener('pointerleave', end);
+        });
+        const jumpBtn = document.getElementById('btn-mobile-jump');
+        if (jumpBtn) {
+            const doJump = (e) => { e.preventDefault(); ensureAudio(); tryJump(); };
+            jumpBtn.addEventListener('touchstart', doJump, { passive: false });
+            jumpBtn.addEventListener('pointerdown', doJump);
+        }
+        const digBtn = document.getElementById('btn-mobile-dig');
+        if (digBtn) {
+            const doDig = (e) => { e.preventDefault(); ensureAudio(); performMineHit(true); };
+            digBtn.addEventListener('touchstart', doDig, { passive: false });
+            digBtn.addEventListener('pointerdown', doDig);
+        }
+
         // 手機多點觸控獨立追蹤：避免左手按方向鍵時右手轉視角亂跑
         canvas.addEventListener('touchstart', (e) => {
             if (state.zone !== 'mine' || lookTouchId !== null) return;
