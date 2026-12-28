@@ -93,7 +93,7 @@
         .rarity-epic { border-color: rgba(192, 132, 252, 0.78); box-shadow: 0 0 14px rgba(192, 132, 252, 0.25); }
         .rarity-legendary { border-color: rgba(251, 191, 36, 0.92); box-shadow: 0 0 18px rgba(251, 191, 36, 0.35); }
 
-        #mine-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+        #mine-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
         #wash-canvas { touch-action: none; cursor: grab; }
         #wash-canvas:active { cursor: grabbing; }
         #anvil-canvas { touch-action: none; cursor: pointer; }
@@ -262,7 +262,7 @@
             </div>
 
             <!-- 手機／平板專用虛擬方向鍵 (左下角) -->
-            <div id="mobile-dpad" class="md:hidden absolute bottom-28 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
+            <div id="mobile-dpad" class="lg:hidden absolute bottom-28 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
                 <div></div>
                 <button type="button" data-dir="f" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">▲</button>
                 <div></div>
@@ -272,7 +272,7 @@
             </div>
 
             <!-- 手機／平板專用動作鍵 (右下角) -->
-            <div id="mobile-actions" class="md:hidden absolute bottom-28 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
+            <div id="mobile-actions" class="lg:hidden absolute bottom-28 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
                 <button type="button" id="btn-mobile-jump" class="w-14 h-14 rounded-full glass-panel border-cyan-400/50 text-cyan-200 text-sm font-black active:bg-cyan-500/40 active:scale-95 flex flex-col items-center justify-center leading-tight">
                     <span>⤴</span><span class="text-[10px]">跳躍</span>
                 </button>
@@ -1370,7 +1370,7 @@
         const setupBackend = (sendFn, label) => {
             mpBackend = {
                 active: true,
-                modeLabel: label,
+                modeLabel: label || 'P2P 已連線',
                 db: null,
                 lastSync: 0,
                 async pushPlayer() {
