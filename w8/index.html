@@ -251,8 +251,18 @@
                 </div>
             </div>
 
+            <!-- 右上角快捷：刷新礦層與回營地 -->
+            <div class="absolute top-16 right-3 sm:right-4 z-20 flex flex-col gap-1.5">
+                <button type="button" onclick="resetMineWall(true)" class="glass-btn rounded-2xl px-3 py-1.5 text-xs font-bold text-amber-200 flex items-center gap-1 shadow-lg">
+                    <span>🔄</span><span>刷新礦層</span>
+                </button>
+                <button type="button" onclick="teleportToCamp()" class="glass-btn rounded-2xl px-3 py-1.5 text-xs font-bold text-stone-200 flex items-center gap-1 shadow-lg">
+                    <span>🏕️</span><span>回營地</span>
+                </button>
+            </div>
+
             <!-- 手機／平板專用虛擬方向鍵 (左下角) -->
-            <div id="mobile-dpad" class="md:hidden absolute bottom-16 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
+            <div id="mobile-dpad" class="md:hidden absolute bottom-28 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
                 <div></div>
                 <button type="button" data-dir="f" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">▲</button>
                 <div></div>
@@ -262,7 +272,7 @@
             </div>
 
             <!-- 手機／平板專用動作鍵 (右下角) -->
-            <div id="mobile-actions" class="md:hidden absolute bottom-16 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
+            <div id="mobile-actions" class="md:hidden absolute bottom-28 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
                 <button type="button" id="btn-mobile-jump" class="w-14 h-14 rounded-full glass-panel border-cyan-400/50 text-cyan-200 text-sm font-black active:bg-cyan-500/40 active:scale-95 flex flex-col items-center justify-center leading-tight">
                     <span>⤴</span><span class="text-[10px]">跳躍</span>
                 </button>
