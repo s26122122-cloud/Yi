@@ -197,6 +197,7 @@
             <div class="glass-panel rounded-2xl px-2.5 py-1 flex items-center gap-1 text-xs font-black text-amber-300">
                 <span>🪙</span><span id="coin-display" class="tabular-nums">120</span>
             </div>
+            <button onclick="openModal('trade-modal')" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-emerald-200" title="礦物交換">🤝</button>
             <button onclick="openModal('shop-modal')" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-100" title="升級商店">🛠️</button>
             <button onclick="openModal('bag-modal')" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-100" title="背包與收藏">🎒</button>
             <button id="mute-btn" onclick="toggleMute()" class="glass-btn rounded-2xl px-2.5 py-1.5 text-xs font-bold text-amber-100" title="音效開關">🔊</button>
@@ -251,7 +252,7 @@
             </div>
 
             <!-- 手機／平板專用虛擬方向鍵 (左下角) -->
-            <div id="mobile-dpad" class="md:hidden absolute bottom-5 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
+            <div id="mobile-dpad" class="md:hidden absolute bottom-16 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
                 <div></div>
                 <button type="button" data-dir="f" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">▲</button>
                 <div></div>
@@ -261,7 +262,7 @@
             </div>
 
             <!-- 手機／平板專用動作鍵 (右下角) -->
-            <div id="mobile-actions" class="md:hidden absolute bottom-5 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
+            <div id="mobile-actions" class="md:hidden absolute bottom-16 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
                 <button type="button" id="btn-mobile-jump" class="w-14 h-14 rounded-full glass-panel border-cyan-400/50 text-cyan-200 text-sm font-black active:bg-cyan-500/40 active:scale-95 flex flex-col items-center justify-center leading-tight">
                     <span>⤴</span><span class="text-[10px]">跳躍</span>
                 </button>
@@ -588,6 +589,22 @@
         </div>
     </div>
 
+    <!-- ==================== 彈窗：多人礦物交換／贈送 ==================== -->
+    <div id="trade-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('trade-modal')">
+        <div class="glass-panel rounded-3xl p-5 max-w-md w-full space-y-3 border border-emerald-400/40">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-black text-emerald-200">🤝 礦物交換／贈送</h2>
+                <button onclick="closeModal('trade-modal')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-sm">✕</button>
+            </div>
+            <p class="text-[11px] text-stone-300">選擇一位同洞窟的夥伴，將你的原石、淨石或金屬錠送給對方，彼此即可自由交換物資！</p>
+            <div class="space-y-1.5">
+                <label class="text-xs font-bold text-amber-200">選擇對象</label>
+                <select id="trade-target-select" class="w-full px-3 py-2 rounded-xl bg-stone-900 border border-amber-500/35 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+            </div>
+            <div class="space-y-2 max-h-[45vh] overflow-y-auto pr-1" id="trade-items-list"></div>
+        </div>
+    </div>
+
     <script>
     // =========================================================================
     //  資料定義：寶石、金屬、藍圖、升級
@@ -853,7 +870,118 @@
     function openModal(id) {
         if (id === 'shop-modal') renderShop();
         if (id === 'bag-modal') renderBag();
+        if (id === 'trade-modal') renderTradeModal();
         document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    // =========================================================================
+    //  多人礦物交換／贈送系統
+    // =========================================================================
+    function renderTradeModal() {
+        const sel = document.getElementById('trade-target-select');
+        const list = document.getElementById('trade-items-list');
+        if (!sel || !list) return;
+
+        const peers = [];
+        remotePlayers.forEach((rp, id) => {
+            peers.push({ id, name: rp.nickname || '礦工夥伴' });
+        });
+
+        if (peers.length === 0) {
+            sel.innerHTML = `<option value="">目前洞窟內沒有其他玩家</option>`;
+        } else {
+            sel.innerHTML = peers.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        }
+
+        const rows = [];
+        state.dirtyBag.forEach(item => {
+            const g = getGem(item.gemId);
+            rows.push(`<div class="flex items-center justify-between p-2.5 rounded-2xl bg-stone-900/75 border border-white/10">
+                <div class="text-xs"><div class="font-bold text-cyan-200">🪨 未洗 ${g.name}原石</div><div class="text-[10px] text-stone-400">${item.ct.toFixed(1)} ct</div></div>
+                <button onclick="sendTradeItem('dirty', ${item.uid})" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white">贈送</button>
+            </div>`);
+        });
+        state.rawGems.forEach(item => {
+            const g = getGem(item.gemId);
+            rows.push(`<div class="flex items-center justify-between p-2.5 rounded-2xl bg-stone-900/75 border border-white/10">
+                <div class="text-xs"><div class="font-bold text-purple-200">💎 淨石 ${g.name}</div><div class="text-[10px] text-stone-400">${item.ct.toFixed(1)} ct・${item.clarity}</div></div>
+                <button onclick="sendTradeItem('raw', ${item.uid})" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white">贈送</button>
+            </div>`);
+        });
+        METALS.forEach(m => {
+            const qty = state.metals[m.id] || 0;
+            if (qty > 0) {
+                rows.push(`<div class="flex items-center justify-between p-2.5 rounded-2xl bg-stone-900/75 border border-white/10">
+                    <div class="text-xs"><div class="font-bold" style="color:${m.accent}">🧱 ${m.name}</div><div class="text-[10px] text-stone-400">庫存 ${qty} 錠（每次送 1 錠）</div></div>
+                    <button onclick="sendTradeItem('metal', '${m.id}')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white">贈送 1</button>
+                </div>`);
+            }
+        });
+
+        list.innerHTML = rows.length ? rows.join('') : `<div class="text-xs text-stone-400 text-center py-4">目前背包沒有可交換的礦物。</div>`;
+    }
+
+    function sendTradeItem(kind, idOrUid) {
+        const targetId = document.getElementById('trade-target-select').value;
+        if (!targetId) {
+            showToast('⚠ 目前洞窟內沒有其他玩家可交換');
+            return;
+        }
+        if (!state.mp.enabled || !mpBackend.active || !mpBackend.pushTrade) {
+            showToast('⚠ 目前連線模式暫不支援交換');
+            return;
+        }
+        let payload = null;
+        if (kind === 'dirty') {
+            const idx = state.dirtyBag.findIndex(x => x.uid === idOrUid);
+            if (idx === -1) return;
+            const [item] = state.dirtyBag.splice(idx, 1);
+            payload = { kind: 'dirty', item };
+            showToast(`🤝 已將未洗原石送出！`);
+        } else if (kind === 'raw') {
+            const idx = state.rawGems.findIndex(x => x.uid === idOrUid);
+            if (idx === -1) return;
+            const [item] = state.rawGems.splice(idx, 1);
+            payload = { kind: 'raw', item };
+            showToast(`🤝 已將淨石寶石送出！`);
+        } else if (kind === 'metal') {
+            if ((state.metals[idOrUid] || 0) <= 0) return;
+            state.metals[idOrUid] -= 1;
+            const m = getMetal(idOrUid);
+            payload = { kind: 'metal', metalId: idOrUid, qty: 1 };
+            showToast(`🤝 已將 ${m.name} x1 送出！`);
+        }
+        if (payload) {
+            mpBackend.pushTrade({
+                toId: targetId,
+                fromId: state.mp.playerId,
+                fromName: state.mp.nickname,
+                ...payload
+            });
+            updateHeaderUI();
+            renderTradeModal();
+        }
+    }
+
+    function handleIncomingTrade(d) {
+        if (!d || d.toId !== state.mp.playerId) return;
+        const sender = d.fromName || '礦工夥伴';
+        if (d.kind === 'dirty' && d.item) {
+            state.dirtyBag.push({ ...d.item, uid: state.nextUid++ });
+            const g = getGem(d.item.gemId);
+            showToast(`🎁 收到 ${sender} 送來的未洗 ${g.name}原石！`);
+        } else if (d.kind === 'raw' && d.item) {
+            state.rawGems.push({ ...d.item, uid: state.nextUid++ });
+            const g = getGem(d.item.gemId);
+            showToast(`🎁 收到 ${sender} 送來的 ${d.item.ct.toFixed(1)}ct ${g.name}！`);
+        } else if (d.kind === 'metal' && d.metalId) {
+            state.metals[d.metalId] = (state.metals[d.metalId] || 0) + (d.qty || 1);
+            const m = getMetal(d.metalId);
+            showToast(`🎁 收到 ${sender} 送來的 ${m.name} x${d.qty || 1}！`);
+        }
+        playSound('find');
+        updateHeaderUI();
     }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
@@ -1209,11 +1337,13 @@
             if (d.type === 'player' && d.id !== state.mp.playerId) {
                 let rp = remotePlayers.get(d.id);
                 if (!rp) {
-                    rp = { mesh: createRemotePlayerMesh(d), target: new THREE.Vector3(), yaw: 0, swing: 0 };
+                    rp = { mesh: createRemotePlayerMesh(d), nickname: d.nickname || '礦工', target: new THREE.Vector3(), yaw: 0, swing: 0 };
                     remotePlayers.set(d.id, rp);
                     showToast(`👋 ${d.nickname || '礦工'} 進入了洞窟`);
                     state.mp.onlineCount = 1 + remotePlayers.size;
                     updateMpHud();
+                } else if (d.nickname) {
+                    rp.nickname = d.nickname;
                 }
                 rp.target.set(d.x || 0, Math.max(0, d.y || 0), d.z || 0);
                 rp.yaw = d.yaw || 0;
@@ -1222,6 +1352,8 @@
                 removeBlockByKey(d.key, false);
             } else if (d.type === 'chat' && d.text) {
                 appendChat(d.sender || '礦工', d.text);
+            } else if (d.type === 'trade') {
+                handleIncomingTrade(d);
             }
         };
 
@@ -1251,6 +1383,9 @@
                 async pushChat(text) {
                     appendChat(state.mp.nickname, text);
                     sendFn({ type: 'chat', sender: state.mp.nickname, text });
+                },
+                async pushTrade(tradeData) {
+                    sendFn({ type: 'trade', ...tradeData });
                 }
             };
             updateMpHud();
@@ -1351,6 +1486,36 @@
                 async pushChat(text) {
                     appendChat(state.mp.nickname, text);
                     ch.postMessage({ type: 'chat', sender: state.mp.nickname, text });
+                },
+                async pushTrade(tradeData) {
+                    ch.postMessage({ type: 'trade', ...tradeData });
+                }
+            };
+
+            ch.onmessage = (ev) => {
+                const d = ev.data;
+                if (!d) return;
+                if (d.type === 'player' && d.id !== state.mp.playerId) {
+                    peers.set(d.id, Date.now());
+                    let rp = remotePlayers.get(d.id);
+                    if (!rp) {
+                        rp = { mesh: createRemotePlayerMesh(d), nickname: d.nickname || '礦工', target: new THREE.Vector3(), yaw: 0, swing: 0 };
+                        remotePlayers.set(d.id, rp);
+                        showToast(`👋 ${d.nickname || '礦工'} 進入了洞窟`);
+                    } else if (d.nickname) {
+                        rp.nickname = d.nickname;
+                    }
+                    rp.target.set(d.x || 0, Math.max(0, d.y || 0), d.z || 0);
+                    rp.yaw = d.yaw || 0;
+                    rp.swing = d.swing || 0;
+                    state.mp.onlineCount = 1 + peers.size;
+                    updateMpHud();
+                } else if (d.type === 'block' && d.key) {
+                    removeBlockByKey(d.key, false);
+                } else if (d.type === 'chat' && d.text) {
+                    appendChat(d.sender || '礦工', d.text);
+                } else if (d.type === 'trade') {
+                    handleIncomingTrade(d);
                 }
             };
 
