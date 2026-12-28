@@ -249,6 +249,26 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 手機／平板專用虛擬方向鍵 (左下角) -->
+            <div id="mobile-dpad" class="md:hidden absolute bottom-5 left-4 z-30 grid grid-cols-3 gap-1.5 touch-none select-none">
+                <div></div>
+                <button type="button" data-dir="f" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">▲</button>
+                <div></div>
+                <button type="button" data-dir="l" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">◀</button>
+                <button type="button" data-dir="b" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">▼</button>
+                <button type="button" data-dir="r" class="w-12 h-12 rounded-2xl glass-panel border-amber-400/40 text-amber-100 text-lg font-black active:bg-amber-500/40 active:scale-95 flex items-center justify-center">▶</button>
+            </div>
+
+            <!-- 手機／平板專用動作鍵 (右下角) -->
+            <div id="mobile-actions" class="md:hidden absolute bottom-5 right-4 z-30 flex items-end gap-2.5 touch-none select-none">
+                <button type="button" id="btn-mobile-jump" class="w-14 h-14 rounded-full glass-panel border-cyan-400/50 text-cyan-200 text-sm font-black active:bg-cyan-500/40 active:scale-95 flex flex-col items-center justify-center leading-tight">
+                    <span>⤴</span><span class="text-[10px]">跳躍</span>
+                </button>
+                <button type="button" id="btn-mobile-dig" class="w-16 h-16 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 border-2 border-amber-200/80 text-white text-sm font-black shadow-lg active:scale-95 flex flex-col items-center justify-center leading-tight">
+                    <span class="text-xl">⛏️</span><span class="text-[10px]">挖礦</span>
+                </button>
+            </div>
         </section>
 
         <!-- ==================== 2. 清洗池 (互動刷洗原石) ==================== -->
@@ -1369,7 +1389,7 @@
 
     function tryJump() {
         if (onGround) {
-            playerVel.y = 6.2;
+            playerVel.y = 0.24;
             onGround = false;
         }
     }
@@ -1509,6 +1529,12 @@
         canvas.addEventListener('pointerdown', (e) => {
             if (state.zone !== 'mine') return;
             ensureAudio();
+            if (e.pointerType === 'touch') {
+                isPointerDragging = true;
+                lastDragX = e.clientX;
+                lastDragY = e.clientY;
+                return;
+            }
             if (document.pointerLockElement !== canvas && e.pointerType === 'mouse') {
                 isPointerDragging = true;
                 lastDragX = e.clientX; lastDragY = e.clientY;
@@ -1517,6 +1543,35 @@
             performMineHit(true);
         });
         window.addEventListener('pointerup', () => { isPointerDragging = false; });
+
+        // 綁定手機虛擬方向鍵與動作鍵
+        document.querySelectorAll('#mobile-dpad [data-dir]').forEach(btn => {
+            const dir = btn.dataset.dir;
+            const start = (e) => { e.preventDefault(); touchMove[dir] = true; };
+            const end = (e) => { e.preventDefault(); touchMove[dir] = false; };
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('touchend', end, { passive: false });
+            btn.addEventListener('touchcancel', end, { passive: false });
+        });
+        const mJump = document.getElementById('btn-mobile-jump');
+        if (mJump) {
+            mJump.addEventListener('touchstart', (e) => { e.preventDefault(); tryJump(); }, { passive: false });
+        }
+        const mDig = document.getElementById('btn-mobile-dig');
+        if (mDig) {
+            mDig.addEventListener('touchstart', (e) => { e.preventDefault(); ensureAudio(); performMineHit(true); }, { passive: false });
+        }
+
+        // 手機觸控滑動旋轉視角
+        canvas.addEventListener('touchmove', (e) => {
+            if (state.zone !== 'mine' || !isPointerDragging || e.touches.length === 0) return;
+            e.preventDefault();
+            const t = e.touches[0];
+            targetYaw -= (t.clientX - lastDragX) * 0.0055;
+            targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - (t.clientY - lastDragY) * 0.005));
+            lastDragX = t.clientX;
+            lastDragY = t.clientY;
+        }, { passive: false });
 
         animateMine();
     }
@@ -1659,10 +1714,13 @@
             playerPos.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, playerPos.x + dir.x * speed));
             playerPos.z = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, playerPos.z + dir.z * speed));
         }
-
-        // 重力與跳躍
-        playerVel.y -= 0.018;
-        playerPos.y += playerVel.y * 0.14;
+        // 重力與跳躍（修正為自然俐落的物理手感，並限制天花板高度）
+        playerVel.y -= 0.014;
+        playerPos.y += playerVel.y;
+        if (playerPos.y > 4.6) {
+            playerPos.y = 4.6;
+            if (playerVel.y > 0) playerVel.y = 0;
+        }
         if (playerPos.y <= PLAYER_HEIGHT) {
             playerPos.y = PLAYER_HEIGHT;
             playerVel.y = 0;
