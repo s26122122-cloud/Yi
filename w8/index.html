@@ -1698,46 +1698,46 @@
                 targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - e.movementY * 0.0022));
             } else if (isPointerDragging) {
                 targetYaw -= (e.clientX - lastDragX) * 0.0045;
-                targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - (e.clientY - lastDragY) * 0.004));
-                lastDragX = e.clientX; lastDragY = e.clientY;
-            }
-        });
-        canvas.addEventListener('pointerdown', (e) => {
-            if (state.zone !== 'mine') return;
-            ensureAudio();
-            if (e.pointerType === 'touch') return;
-            if (document.pointerLockElement !== canvas && e.pointerType === 'mouse') {
-                isPointerDragging = true;
-                lastDragX = e.clientX; lastDragY = e.clientY;
-                if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (err) {} }
-            }
-            performMineHit(true);
-        });
-        window.addEventListener('pointerup', () => { isPointerDragging = false; });
-
-        // 綁定手機虛擬方向鍵與動作鍵
+        // 綁定手機虛擬方向鍵與動作鍵（統一使用 Pointer 事件並鎖定指標，避免觸控雙重觸發失靈）
         document.querySelectorAll('#mobile-dpad button[data-dir]').forEach(btn => {
             const dir = btn.dataset.dir;
-            const start = (e) => { e.preventDefault(); ensureAudio(); touchMove[dir] = true; };
-            const end = (e) => { e.preventDefault(); touchMove[dir] = false; };
-            btn.addEventListener('touchstart', start, { passive: false });
-            btn.addEventListener('touchend', end, { passive: false });
-            btn.addEventListener('touchcancel', end, { passive: false });
+            btn.style.touchAction = 'none';
+            const start = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                ensureAudio();
+                touchMove[dir] = true;
+                try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+            };
+            const end = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                touchMove[dir] = false;
+            };
             btn.addEventListener('pointerdown', start);
             btn.addEventListener('pointerup', end);
-            btn.addEventListener('pointerleave', end);
+            btn.addEventListener('pointercancel', end);
+            btn.addEventListener('lostpointercapture', end);
         });
         const jumpBtn = document.getElementById('btn-mobile-jump');
         if (jumpBtn) {
-            const doJump = (e) => { e.preventDefault(); ensureAudio(); tryJump(); };
-            jumpBtn.addEventListener('touchstart', doJump, { passive: false });
-            jumpBtn.addEventListener('pointerdown', doJump);
+            jumpBtn.style.touchAction = 'none';
+            jumpBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                ensureAudio();
+                tryJump();
+            });
         }
         const digBtn = document.getElementById('btn-mobile-dig');
         if (digBtn) {
-            const doDig = (e) => { e.preventDefault(); ensureAudio(); performMineHit(true); };
-            digBtn.addEventListener('touchstart', doDig, { passive: false });
-            digBtn.addEventListener('pointerdown', doDig);
+            digBtn.style.touchAction = 'none';
+            digBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                ensureAudio();
+                performMineHit(true);
+            });
         }
 
         // 手機多點觸控獨立追蹤：避免左手按方向鍵時右手轉視角亂跑
