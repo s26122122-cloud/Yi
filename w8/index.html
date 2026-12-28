@@ -1698,6 +1698,28 @@
                 targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - e.movementY * 0.0022));
             } else if (isPointerDragging) {
                 targetYaw -= (e.clientX - lastDragX) * 0.0045;
+                targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - (e.clientY - lastDragY) * 0.004));
+                lastDragX = e.clientX;
+                lastDragY = e.clientY;
+            }
+        });
+        canvas.addEventListener('mousedown', (e) => {
+            if (state.zone !== 'mine') return;
+            ensureAudio();
+            if (e.button === 0) {
+                if (document.pointerLockElement !== canvas && !isPointerDragging) {
+                    try { canvas.requestPointerLock(); } catch (err) {}
+                }
+                performMineHit(true);
+            } else if (e.button === 2) {
+                isPointerDragging = true;
+                lastDragX = e.clientX;
+                lastDragY = e.clientY;
+            }
+        });
+        window.addEventListener('mouseup', () => { isPointerDragging = false; });
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
         // 綁定手機虛擬方向鍵與動作鍵（統一使用 Pointer 事件並鎖定指標，避免觸控雙重觸發失靈）
         document.querySelectorAll('#mobile-dpad button[data-dir]').forEach(btn => {
             const dir = btn.dataset.dir;
